@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tank Battle Arena</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><div><p class="eyebrow">LOCAL ARCADE / 01</p><h1>TANK BATTLE <span>ARENA</span></h1></div><button id="restart" type="button">↻ Restart</button></header>
+    <nav class="mode-controls" aria-label="Game mode">
+      <button id="battle-mode" type="button" aria-pressed="true">Battle waves</button>
+      <button id="practice-mode" type="button" aria-pressed="false">Target practice</button>
+      <button id="sound-toggle" type="button" aria-pressed="false">Sound: On</button>
+    </nav>
+    <section class="hud" aria-label="Battle status">
+      <div class="health"><label for="player-health">BLUE / YOU <span id="player-hp">100 HP</span></label><progress id="player-health" max="100" value="100"></progress></div>
+      <div class="score">WAVE <span id="wave">1</span> / SCORE <strong id="score">0000</strong></div>
+      <div class="health enemy"><label for="enemy-health"><span id="opponent-label">RED / WAVE</span> <span id="enemy-hp">100 HP</span></label><progress id="enemy-health" max="100" value="100"></progress></div>
+    </section>
+    <div class="status-strip"><span id="wave-status">WAVE 1</span><span id="ammo">AMMO 10 · +1 / 1s</span><span id="effects">SHIELD 0 / INFINITE AMMO OFF</span></div>
+    <div class="arena">
+      <canvas id="game" width="1200" height="800" tabindex="0" aria-label="Tank Battle Arena. Move with WASD or arrow keys, aim with the mouse, shoot with Space or left click."></canvas>
+      <div id="game-over" class="overlay" hidden><div><p class="eyebrow">BATTLE COMPLETE</p><h2 id="result">GAME OVER</h2><p id="result-detail"></p><button id="play-again" type="button">Play again ↗</button></div></div>
+    </div>
+    <footer><span><b>WASD / ↑↓←→</b> Move</span><span><b>MOUSE</b> Aim</span><span><b>CLICK / SPACE</b> Fire (hold)</span><span class="mission" id="mission">Survive the waves. Use cover.</span></footer>
+    <p class="pickup-guide" id="pickup-guide">DRIVE OVER CRATES: <span class="health-pickup">[+] +30 HP</span> · <span class="shield-pickup">[S] 45 SHIELD</span> · <span class="infinite-ammo-pickup">[∞] INFINITE AMMO 8s</span></p>
+    <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+  </main>
+</body>
+</html>
