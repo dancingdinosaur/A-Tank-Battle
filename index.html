@@ -9,24 +9,39 @@
 </head>
 <body>
   <main>
-    <header><div><p class="eyebrow">LOCAL ARCADE / 01</p><h1>TANK BATTLE <span>ARENA</span></h1></div><button id="restart" type="button">↻ Restart</button></header>
+    <header><div><p class="eyebrow">LOCAL ARCADE / 01</p><h1>TANK BATTLE <span>ARENA</span></h1></div><button id="restart" type="button">↻ Restart (R)</button></header>
     <nav class="mode-controls" aria-label="Game mode">
       <button id="battle-mode" type="button" aria-pressed="true">Battle waves</button>
       <button id="practice-mode" type="button" aria-pressed="false">Target practice</button>
+      <button id="edit-map" type="button">Build map</button>
       <button id="sound-toggle" type="button" aria-pressed="false">Sound: On</button>
     </nav>
+    <p id="map-summary" class="map-summary">Original arena · Build a map or play with this layout.</p>
+    <section id="map-editor" class="map-editor" hidden aria-label="Map builder">
+      <p><b>BUILD YOUR ARENA</b> · Click or drag on the grid. The blue area stays clear for your starting tank.</p>
+      <div class="editor-tools">
+        <button id="place-wall" type="button" aria-pressed="true">Place wall</button>
+        <button id="erase-wall" type="button" aria-pressed="false">Erase wall</button>
+        <button id="clear-map" type="button">Clear map</button>
+        <button id="default-map" type="button">Original map</button>
+        <button id="save-map" type="button">Save map &amp; play</button>
+        <button id="cancel-map" type="button">Cancel</button>
+      </div>
+      <p id="map-message" role="status">Leave connected paths and room for enemies.</p>
+    </section>
     <section class="hud" aria-label="Battle status">
-      <div class="health"><label for="player-health">BLUE / YOU <span id="player-hp">100 HP</span></label><progress id="player-health" max="100" value="100"></progress></div>
       <div class="score">WAVE <span id="wave">1</span> / SCORE <strong id="score">0000</strong></div>
-      <div class="health enemy"><label for="enemy-health"><span id="opponent-label">RED / WAVE</span> <span id="enemy-hp">100 HP</span></label><progress id="enemy-health" max="100" value="100"></progress></div>
+      <span id="match-summary">1 ENEMY LEFT</span>
+      <span id="player-hp" class="sr-only">Player health: 100 HP</span>
     </section>
     <div class="status-strip"><span id="wave-status">WAVE 1</span><span id="ammo">AMMO 10 · +1 / 1s</span><span id="effects">SHIELD 0 / INFINITE AMMO OFF</span></div>
     <div class="arena">
-      <canvas id="game" width="1200" height="800" tabindex="0" aria-label="Tank Battle Arena. Move with WASD or arrow keys, aim with the mouse, shoot with Space or left click."></canvas>
+      <canvas id="game" width="1200" height="800" tabindex="0" aria-label="Tank Battle Arena. Move with WASD or arrow keys, aim with the mouse, shoot with Space or left click, restart with R."></canvas>
       <div id="game-over" class="overlay" hidden><div><p class="eyebrow">BATTLE COMPLETE</p><h2 id="result">GAME OVER</h2><p id="result-detail"></p><button id="play-again" type="button">Play again ↗</button></div></div>
     </div>
-    <footer><span><b>WASD / ↑↓←→</b> Move</span><span><b>MOUSE</b> Aim</span><span><b>CLICK / SPACE</b> Fire (hold)</span><span class="mission" id="mission">Survive the waves. Use cover.</span></footer>
+    <footer><span><b>WASD / ↑↓←→</b> Move</span><span><b>MOUSE</b> Aim</span><span><b>CLICK / SPACE</b> Fire (hold)</span><span><b>R</b> Restart</span><span class="mission" id="mission">Survive the waves. Use cover.</span></footer>
     <p class="pickup-guide" id="pickup-guide">DRIVE OVER CRATES: <span class="health-pickup">[+] +30 HP</span> · <span class="shield-pickup">[S] 45 SHIELD</span> · <span class="infinite-ammo-pickup">[∞] INFINITE AMMO 8s</span></p>
+    <p class="enemy-guide">ENEMIES: <span>Standard · balanced</span> / <span>Scout · fast, light armor</span> / <span>Heavy · slow, thick armor</span> / <span>Turret · stationary, faster fire</span></p>
     <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
   </main>
 </body>

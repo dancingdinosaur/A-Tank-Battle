@@ -12,9 +12,20 @@ Open `index.html` in a desktop browser (double-click it, or use your browser's F
 - Aim: move the mouse over the arena.
 - Fire: hold left click or Space. You start with 10 rounds; each shot uses one unless the infinite-ammo effect is active. Ammo regenerates automatically at one round every second, with no stockpile cap, in both modes. At zero, firing waits for the next round. Restarting or switching modes resets ammo to 10; wave changes do not.
 - Survive: destroy every red tank to clear a wave. Use the three-second break to reposition and collect crates.
-- Restart: click Restart at any time, or Play again after a battle.
+- Restart: press **R** or click Restart at any time, or Play again after a battle. R restarts the current mode, including after game over.
 
-Each tank starts with 100 HP. Each hit deals 15 damage, so seven unshielded hits destroy a tank. Earn 100 points per hit and 500 bonus points per cleared wave. Your health and score carry across waves; the run ends when your tank is destroyed. The arena is 1200 × 800 game pixels and scales to fit the window. Keyboard controls work while the arena is focused; click it to restore focus. Switching away clears held controls.
+Small health bars follow the player and each enemy above their tanks. The player and standard enemies start with 100 HP; other enemy types have their own health totals. Each hit deals 15 damage, so seven unshielded hits destroy a standard tank. Earn 100 points per hit and 500 bonus points per cleared wave. Your health and score carry across waves; the run ends when your tank is destroyed. The arena is 1200 × 800 game pixels and scales to fit the window. Keyboard controls work while the arena is focused; click it to restore focus. Switching away clears held controls.
+
+## Build your own map
+
+Click **Build map** to pause and edit the battlefield. Choose **Place wall** or **Erase wall**, then click or drag across the 80-pixel grid. Erasing an original obstacle removes the whole obstacle. The blue player-start area is protected.
+
+- **Clear map** starts an empty arena; **Original map** restores the original obstacles in the editor.
+- **Save map & play** validates the layout, saves it in this browser, and starts a fresh run in your current mode. Leave wide, connected paths and enough open space for enemies to spawn safely. If a layout cannot be played, the editor explains what to fix.
+- **Cancel** discards edits and resumes the previous game, including its score and timers.
+- Your saved map loads automatically next time in the same browser. Restart, new waves, and mode switches keep using it. Open Build map whenever you want a different layout.
+
+Maps are saved locally with `localStorage`, not to GitHub. If browser storage is blocked or cleared, the map cannot persist; the game displays a message if saving is unavailable. The layout still works for the current session.
 
 ## Target practice and sound
 
@@ -26,9 +37,19 @@ Arcade sound effects are generated locally with the browser's Web Audio API, wit
 
 ## Waves and pickups
 
-- Waves 1–2 have one enemy, 3–4 have two, 5–6 have three, and 7 onward have four. Enemies move and fire faster as waves increase, with caps to keep the game playable.
+- Wave 1 introduces Standard tanks, wave 2 Scouts, wave 3 Heavies, and wave 4 Turrets. Wave 3 has a Standard tank and a Heavy; wave 4 has a Standard tank and a Turret. Neither wave includes Scouts. Waves 5–6 have three enemies, and 7 onward have one of each type. Base movement speed and firing rate scale with waves up to caps; each type applies its own multiplier.
+
+| Enemy | Health | Movement | Firing interval | Appearance |
+| --- | --- | --- | --- | --- |
+| Standard | 100 | Normal | Normal | Red tank |
+| Scout | 60 | 40% faster | 15% longer | Peach tank with a chevron |
+| Heavy | 180 | 35% slower | 25% longer | Dark red tank with pale armor plates |
+| Turret | 120 | Stationary | 20% shorter | Round, bolted base |
+
+All bullets still deal 15 damage. Scouts take four unshielded hits, Heavies twelve, and Turrets eight. Moving enemies still choose the closer player or pickup. Turrets aim and fire but cannot pursue pickups; they can collect a crate if it touches their base. Healing caps at each tank's own maximum, and health bars show the proportion remaining.
+
 - Drive over a green **[+]** crate to restore 30 HP, capped at 100.
-- Drive over a cyan **[S]** crate for 45 shield points: enough to absorb three full hits. A cyan ring shows an active shield.
+- Drive over a cyan **[S]** crate for 45 shield points: enough to absorb three full hits. A cyan ring shows an active shield. A small cyan bar and remaining shield points appear beside the tank’s health bar, shrinking with damage and disappearing when depleted.
 - Drive over a gold **[∞]** crate for eight seconds of infinite ammo. Shots cost no ammo during the effect, even at zero stored rounds. Normal firing speed stays the same, and your stockpile keeps regenerating.
 - Shield and infinite-ammo pickups refill their effects instead of stacking. The HUD shows remaining shield points and infinite-ammo time.
 - A random crate appears every eighteen seconds. Wave changes do not create extra drops or reset the timer. Crates expire after twenty seconds; up to three can be present.
@@ -39,9 +60,9 @@ Arcade sound effects are generated locally with the browser's Web Audio API, wit
 
 ## Learn the code
 
-- `index.html` provides the canvas, health displays, and restart/game-over controls.
+- `index.html` provides the canvas, score and status displays, and restart/game-over controls.
 - `style.css` supplies the dark arcade theme and responsive layout.
-- `game.js`: `frame()` runs the animation loop; `update()` advances gameplay using elapsed time; `moveTank()` handles movement and collisions; `enemyDirection()` searches for a route around obstacles; `shoot()` creates bullets; `draw()` renders the battlefield; `restart()` resets the run.
+- `game.js`: `frame()` runs the animation loop; `update()` advances gameplay using elapsed time; `moveTank()` handles movement and collisions; `enemyDirection()` searches for a route around obstacles; `shoot()` creates bullets; `draw()` renders the battlefield; `drawTankStatus()` draws the small health bars above tanks; `restart()` resets the run.
 
 Try changing movement speeds, fire cooldowns, or the `walls` array to see how they affect the battle.
 
@@ -58,3 +79,7 @@ Practice uses `makePracticeTarget()` to create moving bullseyes and `updatePract
 A next improvement could add more varied explosion animations.
 
 `regenerateAmmo()` tracks the one-second refill timer; `shoot()` spends a round only when a player shot is actually fired. Enemies keep their existing unlimited ammo.
+
+Map editing uses `paintMap()` for grid walls, `validateMap()` for spawn space and connected paths, and `loadSavedMap()` for local persistence. Validation, enemy navigation, and spawning share a fine 20-pixel grid so one-tile-wide (80-pixel) corridors remain usable. The `editing` flag pauses gameplay and prevents shooting or restarting while you build.
+
+`ENEMY_TYPES` stores each enemy role’s stats. `enemyTypesForWave()` picks the wave lineup, and `makeEnemy()` applies the role and wave difficulty. All roles share bullet collision, shields, and damage handling.

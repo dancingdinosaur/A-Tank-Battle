@@ -10,16 +10,7 @@ button { font: bold 13px "Courier New", monospace; padding: 12px 19px; backgroun
 button:hover { background: #30516c; border-color: #78c3ff; }
 button:focus-visible { outline: 2px solid #9bdbff; outline-offset: 4px; }
 .hud { display: flex; align-items: center; justify-content: space-between; gap: 28px; background: #111b24; padding: 18px 22px; border: 1px solid #2b3a46; border-bottom: 0; }
-.health { width: 34%; }
-label { display: flex; justify-content: space-between; font-size: 12px; color: #70bfff; margin-bottom: 8px; }
-.enemy label { color: #ff7b79; }
-progress { width: 100%; height: 10px; border: none; background: #26343e; accent-color: #53b2ff; display: block; }
-progress::-webkit-progress-bar { background: #26343e; }
-progress::-webkit-progress-value { background: #53b2ff; }
-progress::-moz-progress-bar { background: #53b2ff; }
-.enemy progress { accent-color: #f06865; }
-.enemy progress::-webkit-progress-value { background: #f06865; }
-.enemy progress::-moz-progress-bar { background: #f06865; }
+#match-summary { font-size: 12px; color: #a7b9c7; }
 .score { text-align: center; font-size: 10px; color: #899ba8; letter-spacing: 2px; }
 .score strong { display: block; font-size: 27px; color: #ffe29b; margin-top: 3px; }
 .arena { position: relative; border: 1px solid #405260; box-shadow: 0 15px 60px #0006; }
@@ -34,7 +25,7 @@ footer { display: flex; flex-wrap: wrap; gap: 14px 24px; padding: 18px 0; color:
 footer b { color: #c2d1dd; }
 .mission { margin-left: auto; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
-@media (max-width: 600px) { body { padding: 12px; } .hud { padding: 12px; gap: 12px; } label { font-size: 9px; } .score strong { font-size: 20px; } header { gap: 10px; } .mission { margin-left: 0; } }
+@media (max-width: 600px) { body { padding: 12px; } .hud { padding: 12px; gap: 12px; } .score strong { font-size: 20px; } header { gap: 10px; } .mission { margin-left: 0; } }
 
 .status-strip { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; padding: 10px 16px; background: #162430; border: 1px solid #2b3a46; font-size: 12px; color: #ffe29b; }
 #effects { color: #80ddff; }
@@ -46,3 +37,14 @@ footer b { color: #c2d1dd; }
 .mode-controls { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
 .mode-controls button[aria-pressed="true"] { border-color: #78c3ff; background: #30516c; }
 #sound-toggle { margin-left: auto; }
+
+.map-editor { background: #152630; border: 1px solid #53697b; padding: 12px 16px; margin-bottom: 16px; font-size: 12px; line-height: 1.6; }
+.map-editor[hidden] { display: none; }
+.editor-tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.editor-tools button[aria-pressed="true"] { background: #30516c; border-color: #78c3ff; }
+#map-message { color: #ffe29b; margin-bottom: 0; }
+
+.map-summary { color: #a7b9c7; font-size: 12px; line-height: 1.6; margin: 0 0 14px; }
+
+.enemy-guide { color: #d99b96; font-size: 11px; line-height: 1.8; margin: 0 0 16px; }
+.enemy-guide span { white-space: nowrap; }
