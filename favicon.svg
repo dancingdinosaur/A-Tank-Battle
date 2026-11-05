@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="frame" x2="0" y2="1">
+      <stop stop-color="#28c6f3"/>
+      <stop offset="1" stop-color="#1289ff"/>
+    </linearGradient>
+    <radialGradient id="arena">
+      <stop stop-color="#075c96"/>
+      <stop offset="1" stop-color="#071321"/>
+    </radialGradient>
+    <linearGradient id="armor" x2="0.3" y2="1">
+      <stop stop-color="#a6afbf"/>
+      <stop offset="1" stop-color="#536780"/>
+    </linearGradient>
+    <linearGradient id="tank" x2="0.6" y2="1">
+      <stop stop-color="#83efff"/>
+      <stop offset="0.45" stop-color="#24c3f4"/>
+      <stop offset="1" stop-color="#0667da"/>
+    </linearGradient>
+  </defs>
+  <rect x="5" y="5" width="118" height="118" rx="23" fill="#01060c" stroke="url(#frame)" stroke-width="4"/>
+  <rect x="11" y="11" width="106" height="106" rx="19" fill="url(#arena)"/>
+  <path d="M43 13v102M64 12v104M85 13v102M13 43h102M12 64h104M13 85h102" stroke="#164366" stroke-width="1.5" opacity=".5"/>
+  <g fill="url(#armor)" stroke="#010810" stroke-width="3" stroke-linejoin="round">
+    <path d="M17 27l10-10h17v13H30v14H17zM84 17h17l10 10v17H98V30H84zM17 48h12v32H17zM99 48h12v32H99zM17 84h13v14h14v13H27L17 101zM98 84h13v17l-10 10H84V98h14z"/>
+  </g>
+  <path d="M49 20l10 15-3 2-11-14zm12-3h6l-2 16h-3zm17 3 5 4-12 13-3-2z" fill="#4dd5f7"/>
+  <g stroke="#00070c" stroke-width="4" stroke-linejoin="round">
+    <path d="M43 50H34L27 82l5 8h16l3-8h26l3 8h16l5-8-7-32H83" fill="#0758ad"/>
+    <path d="M31 58h13m-15 9h13m-15 9h14m-12 8h14m41-26h13m-11 9h13m-11 9h13m-14 8h14" fill="none"/>
+    <path d="M52 45h24l3 2 5 33-3 5H47l-3-5 5-33z" fill="url(#tank)"/>
+    <rect x="59" y="32" width="10" height="25" rx="2" fill="url(#tank)"/>
+    <circle cx="64" cy="64" r="15" fill="url(#tank)"/>
+  </g>
+  <path d="M52 48l-5 30h3l5-30z" fill="#93f3ff" opacity=".8"/>
+  <ellipse cx="64" cy="61" rx="11" ry="9" fill="#2fc9f4"/>
+</svg>

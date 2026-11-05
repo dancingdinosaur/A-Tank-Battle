@@ -31,6 +31,7 @@ let editing = false, editorTool = "place", mapBeforeEdit = [], lastPaintedCell =
 let player, enemies, bullets, particles, pickups, score, ended, lastTime;
 let wave, waveTimer, pickupTimer;
 let mode = "battle";
+let playerType = "standard";
 let targets = [], practiceTime = 60, shotsFired = 0, hits = 0;
 let audioContext, masterGain, muted = false, activeSounds = 0;
 // Enemy stats live in one table so balancing does not change the AI code.
@@ -40,6 +41,31 @@ const ENEMY_TYPES = {
   heavy: { name: "Heavy", color: "#ce536c", maxHp: 180, speedScale: 0.65, fireScale: 1.25 },
   turret: { name: "Turret", color: "#e58a83", maxHp: 120, speedScale: 0, fireScale: 0.8 }
 };
+const PLAYER_TYPES = {
+  standard: { name: "Regular", color: "#4dafff", detail: "100 HP · Balanced speed and firing" },
+  scout: { name: "Scout", color: "#9bd8ff", detail: "60 HP · 40% faster movement · 15% slower firing" },
+  heavy: { name: "Heavy", color: "#507ac7", detail: "180 HP · 35% slower movement · 25% slower firing" }
+};
+
+// Mirror the enemy light/dark role palettes in blue, with player movement balance.
+function makePlayer(type) {
+  const stats = ENEMY_TYPES[type];
+  const tank = makeTank(135, 400, PLAYER_TYPES[type].color);
+  tank.type = type;
+  tank.hp = tank.maxHp = stats.maxHp;
+  tank.speed = 225 * stats.speedScale;
+  tank.fireDelay = 0.28 * stats.fireScale;
+  return tank;
+}
+
+function choosePlayerTank(type) {
+  if (editing || !Object.hasOwn(PLAYER_TYPES, type)) return;
+  playerType = type;
+  document.getElementById("player-tank").value = type;
+  document.getElementById("tank-details").textContent = PLAYER_TYPES[type].detail;
+  restart();
+}
+
 const PICKUP_TYPES = {
   health: { color: "#7defa2", symbol: "+", label: "+30 health" },
   shield: { color: "#80ddff", symbol: "S", label: "45 shield points" },
@@ -106,6 +132,7 @@ function loadSavedMap() {
 function openMapEditor() {
   if (editing) return;
   editing = true; clearInput();
+  document.getElementById("player-tank").disabled = true;
   mapBeforeEdit = walls.map(wall => ({ ...wall }));
   ui["game-over"].hidden = true;
   document.getElementById("map-editor").hidden = false;
@@ -128,6 +155,7 @@ function closeMapEditor(save) {
     }
   } else walls = mapBeforeEdit;
   editing = false; clearInput(); lastTime = undefined;
+  document.getElementById("player-tank").disabled = false;
   document.getElementById("map-editor").hidden = true;
   if (save) {
     const message = ui.announcement.textContent;
@@ -227,8 +255,8 @@ function makeTank(x, y, color) {
 function enemyTypesForWave(number) {
   if (number === 1) return ["standard"];
   if (number === 2) return ["scout"];
-  if (number === 3) return ["standard", "heavy"];
-  if (number === 4) return ["standard", "turret"];
+  if (number === 3) return ["heavy"];
+  if (number === 4) return ["turret"];
   if (number === 5) return ["standard", "scout", "heavy"];
   if (number === 6) return ["turret", "scout", "heavy"];
   return ["standard", "scout", "heavy", "turret"];
@@ -250,7 +278,7 @@ function makeEnemy(type, x, y, number, index = 0) {
 // Reset state without starting another animation loop or adding duplicate listeners.
 function restart() {
   if (editing) return;
-  player = makeTank(135, 400, "#4dafff");
+  player = makePlayer(playerType);
   player.ammo = STARTING_AMMO;
   player.ammoTimer = 0;
   enemies = []; bullets = []; particles = []; pickups = [];
@@ -347,7 +375,7 @@ function shoot(tank) {
   if (mode === "practice" && tank === player) shotsFired++;
   // Start inside the tank's radius so the swept bullet path also checks nearby cover.
   bullets.push({ x: tank.x, y: tank.y, vx: Math.cos(tank.angle) * 570, vy: Math.sin(tank.angle) * 570, owner: tank, life: 3 });
-  tank.cooldown = tank === player ? 0.28 : tank.fireDelay;
+  tank.cooldown = tank.fireDelay;
 }
 
 // Player and crates have equal priority: pursue whichever is nearest in pixels.
@@ -444,7 +472,7 @@ function updatePlayerMovement(dt) {
   let dx = Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft"));
   let dy = Number(keys.has("KeyS") || keys.has("ArrowDown")) - Number(keys.has("KeyW") || keys.has("ArrowUp"));
   const length = Math.hypot(dx, dy) || 1;
-  moveTank(player, dx / length * 225 * dt, dy / length * 225 * dt);
+  moveTank(player, dx / length * player.speed * dt, dy / length * player.speed * dt);
   player.angle = Math.atan2(mouse.y - player.y, mouse.x - player.x);
   if (mouse.down || keys.has("Space")) shoot(player);
 }
@@ -747,6 +775,7 @@ document.getElementById("sound-toggle").addEventListener("click", () => {
   button.textContent = muted ? "Sound: Off" : "Sound: On";
   button.setAttribute("aria-pressed", String(muted));
 });
+document.getElementById("player-tank").addEventListener("change", event => choosePlayerTank(event.target.value));
 document.getElementById("edit-map").addEventListener("click", openMapEditor);
 document.getElementById("place-wall").addEventListener("click", () => setEditorTool("place"));
 document.getElementById("erase-wall").addEventListener("click", () => setEditorTool("erase"));

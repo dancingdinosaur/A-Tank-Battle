@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tank Battle Arena</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="style.css">
   <script src="game.js" defer></script>
 </head>
@@ -16,6 +17,16 @@
       <button id="edit-map" type="button">Build map</button>
       <button id="sound-toggle" type="button" aria-pressed="false">Sound: On</button>
     </nav>
+    <div class="tank-choice">
+      <label for="player-tank">YOUR TANK</label>
+      <select id="player-tank">
+        <option value="standard">Regular</option>
+        <option value="scout">Scout</option>
+        <option value="heavy">Heavy</option>
+      </select>
+      <span id="tank-details">100 HP · Balanced speed and firing</span>
+      <span class="tank-choice-note">Changing tank starts a new run.</span>
+    </div>
     <p id="map-summary" class="map-summary">Original arena · Build a map or play with this layout.</p>
     <section id="map-editor" class="map-editor" hidden aria-label="Map builder">
       <p><b>BUILD YOUR ARENA</b> · Click or drag on the grid. The blue area stays clear for your starting tank.</p>

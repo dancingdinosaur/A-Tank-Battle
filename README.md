@@ -14,7 +14,19 @@ Open `index.html` in a desktop browser (double-click it, or use your browser's F
 - Survive: destroy every red tank to clear a wave. Use the three-second break to reposition and collect crates.
 - Restart: press **R** or click Restart at any time, or Play again after a battle. R restarts the current mode, including after game over.
 
-Small health bars follow the player and each enemy above their tanks. The player and standard enemies start with 100 HP; other enemy types have their own health totals. Each hit deals 15 damage, so seven unshielded hits destroy a standard tank. Earn 100 points per hit and 500 bonus points per cleared wave. Your health and score carry across waves; the run ends when your tank is destroyed. The arena is 1200 × 800 game pixels and scales to fit the window. Keyboard controls work while the arena is focused; click it to restore focus. Switching away clears held controls.
+Small health bars follow the player and each enemy above their tanks. Regular player tanks and standard enemies start with 100 HP; Scouts and Heavies have their own health totals. Each hit deals 15 damage, so seven unshielded hits destroy a standard tank. Earn 100 points per hit and 500 bonus points per cleared wave. Your health and score carry across waves; the run ends when your tank is destroyed. The arena is 1200 × 800 game pixels and scales to fit the window. Keyboard controls work while the arena is focused; click it to restore focus. Switching away clears held controls.
+
+## Choose your tank
+
+Use **YOUR TANK** above the arena to choose **Regular**, **Scout**, or **Heavy**. Changing the selection starts a fresh run in the current mode. Restart, new waves, and mode switches keep your selection; refreshing the page defaults to Regular. Player tanks mirror the enemy light/dark palettes in blue: medium blue Regular, light blue Scout, and dark blue Heavy, with the same role markings.
+
+| Player tank | Health | Speed | Time between shots |
+| --- | --- | --- | --- |
+| Regular | 100 HP | 225 px/s | 0.28 seconds |
+| Scout | 60 HP | 315 px/s | 0.322 seconds |
+| Heavy | 180 HP | 146.25 px/s | 0.35 seconds |
+
+All choices start with 10 ammo, regenerate one round per second, and deal 15 damage per hit. Healing and health bars use the chosen tank's maximum health. Tank selection is disabled while editing a map.
 
 ## Build your own map
 
@@ -37,7 +49,7 @@ Arcade sound effects are generated locally with the browser's Web Audio API, wit
 
 ## Waves and pickups
 
-- Wave 1 introduces Standard tanks, wave 2 Scouts, wave 3 Heavies, and wave 4 Turrets. Wave 3 has a Standard tank and a Heavy; wave 4 has a Standard tank and a Turret. Neither wave includes Scouts. Waves 5–6 have three enemies, and 7 onward have one of each type. Base movement speed and firing rate scale with waves up to caps; each type applies its own multiplier.
+- Wave 1 introduces Standard tanks, wave 2 Scouts, wave 3 Heavies, and wave 4 Turrets. Wave 3 has only a Heavy; wave 4 has only a Turret. Neither wave includes Standard tanks or Scouts. Waves 5–6 have three enemies, and 7 onward have one of each type. Base movement speed and firing rate scale with waves up to caps; each type applies its own multiplier.
 
 | Enemy | Health | Movement | Firing interval | Appearance |
 | --- | --- | --- | --- | --- |
@@ -48,7 +60,7 @@ Arcade sound effects are generated locally with the browser's Web Audio API, wit
 
 All bullets still deal 15 damage. Scouts take four unshielded hits, Heavies twelve, and Turrets eight. Moving enemies still choose the closer player or pickup. Turrets aim and fire but cannot pursue pickups; they can collect a crate if it touches their base. Healing caps at each tank's own maximum, and health bars show the proportion remaining.
 
-- Drive over a green **[+]** crate to restore 30 HP, capped at 100.
+- Drive over a green **[+]** crate to restore 30 HP, capped at the collecting tank's maximum health.
 - Drive over a cyan **[S]** crate for 45 shield points: enough to absorb three full hits. A cyan ring shows an active shield. A small cyan bar and remaining shield points appear beside the tank’s health bar, shrinking with damage and disappearing when depleted.
 - Drive over a gold **[∞]** crate for eight seconds of infinite ammo. Shots cost no ammo during the effect, even at zero stored rounds. Normal firing speed stays the same, and your stockpile keeps regenerating.
 - Shield and infinite-ammo pickups refill their effects instead of stacking. The HUD shows remaining shield points and infinite-ammo time.
@@ -83,3 +95,5 @@ A next improvement could add more varied explosion animations.
 Map editing uses `paintMap()` for grid walls, `validateMap()` for spawn space and connected paths, and `loadSavedMap()` for local persistence. Validation, enemy navigation, and spawning share a fine 20-pixel grid so one-tile-wide (80-pixel) corridors remain usable. The `editing` flag pauses gameplay and prevents shooting or restarting while you build.
 
 `ENEMY_TYPES` stores each enemy role’s stats. `enemyTypesForWave()` picks the wave lineup, and `makeEnemy()` applies the role and wave difficulty. All roles share bullet collision, shields, and damage handling.
+
+`makePlayer()` applies the selected tank role with a blue role palette and player controls. `choosePlayerTank()` updates the selection and starts a new run.
