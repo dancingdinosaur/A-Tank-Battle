@@ -31,6 +31,7 @@ let editing = false, editorTool = "place", mapBeforeEdit = [], lastPaintedCell =
 let player, enemies, bullets, particles, pickups, score, ended, lastTime;
 let wave, waveTimer, pickupTimer;
 let mode = "battle";
+let onHomeScreen = true;
 let playerType = "standard";
 let targets = [], practiceTime = 60, shotsFired = 0, hits = 0;
 let audioContext, masterGain, muted = false, activeSounds = 0;
@@ -239,11 +240,24 @@ function playSound(kind) {
   oscillator.start(now); oscillator.stop(now + duration);
 }
 
+// Home is a separate screen: no gameplay or timers advance behind the menu.
+function showHome() {
+  if (editing) closeMapEditor(false);
+  onHomeScreen = true;
+  clearInput(); lastTime = undefined;
+  document.getElementById("home-screen").hidden = false;
+  document.getElementById("game-screen").hidden = true;
+  document.getElementById("restart").hidden = true;
+  document.getElementById("battle-mode").focus({ preventScroll: true });
+}
+
 function setMode(nextMode) {
-  if (editing) return;
+  if (editing || !["battle", "practice"].includes(nextMode)) return;
   mode = nextMode;
-  document.getElementById("battle-mode").setAttribute("aria-pressed", String(mode === "battle"));
-  document.getElementById("practice-mode").setAttribute("aria-pressed", String(mode === "practice"));
+  onHomeScreen = false;
+  document.getElementById("home-screen").hidden = true;
+  document.getElementById("game-screen").hidden = false;
+  document.getElementById("restart").hidden = false;
   restart();
 }
 
@@ -277,7 +291,7 @@ function makeEnemy(type, x, y, number, index = 0) {
 
 // Reset state without starting another animation loop or adding duplicate listeners.
 function restart() {
-  if (editing) return;
+  if (editing || onHomeScreen) return;
   player = makePlayer(playerType);
   player.ammo = STARTING_AMMO;
   player.ammoTimer = 0;
@@ -516,6 +530,7 @@ function updatePractice(dt) {
 
 // Delta time gives the same movement speed on fast and slow screens.
 function update(dt) {
+  if (onHomeScreen) return;
   if (editing) return;
   for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
   particles = particles.filter(p => p.life > 0);
@@ -675,6 +690,7 @@ function drawTankStatus(tank) {
 }
 
 function draw() {
+  if (onHomeScreen) return;
   ctx.fillStyle = "#131f25"; ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ctx.strokeStyle = "#1b2b32"; ctx.lineWidth = 1;
   ctx.beginPath();
@@ -737,6 +753,7 @@ canvas.addEventListener("mousemove", event => {
   if (editing && mouse.down) paintMap();
 });
 canvas.addEventListener("mousedown", event => {
+  if (onHomeScreen) return;
   if (event.button !== 0) return;
   if (editing) {
     updateMouse(event); mouse.down = true; lastPaintedCell = ""; paintMap(); return;
@@ -747,7 +764,7 @@ canvas.addEventListener("mousedown", event => {
 window.addEventListener("mouseup", () => { mouse.down = false; });
 canvas.addEventListener("mouseleave", () => { mouse.down = false; });
 window.addEventListener("keydown", event => {
-  if (editing) return;
+  if (editing || onHomeScreen) return;
   // Handle restart before the focus/game-over checks, and ignore held-key repeats.
   if (event.code === "KeyR" && !event.ctrlKey && !event.metaKey && !event.altKey) {
     event.preventDefault();
@@ -764,6 +781,7 @@ function clearInput() { keys.clear(); mouse.down = false; }
 window.addEventListener("blur", clearInput);
 canvas.addEventListener("blur", clearInput);
 document.addEventListener("visibilitychange", () => { if (document.hidden) { clearInput(); lastTime = undefined; } });
+document.getElementById("home-button").addEventListener("click", showHome);
 document.getElementById("restart").addEventListener("click", restart);
 document.getElementById("play-again").addEventListener("click", restart);
 document.getElementById("battle-mode").addEventListener("click", () => setMode("battle"));
@@ -788,5 +806,5 @@ document.getElementById("cancel-map").addEventListener("click", () => closeMapEd
 window.addEventListener("pointerdown", unlockAudio);
 window.addEventListener("keydown", unlockAudio);
 loadSavedMap();
-restart();
+showHome();
 requestAnimationFrame(frame);

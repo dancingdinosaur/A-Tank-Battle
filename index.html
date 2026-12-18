@@ -10,10 +10,30 @@
 </head>
 <body>
   <main>
-    <header><div><p class="eyebrow">LOCAL ARCADE / 01</p><h1>TANK BATTLE <span>ARENA</span></h1></div><button id="restart" type="button">↻ Restart (R)</button></header>
-    <nav class="mode-controls" aria-label="Game mode">
-      <button id="battle-mode" type="button" aria-pressed="true">Battle waves</button>
-      <button id="practice-mode" type="button" aria-pressed="false">Target practice</button>
+    <header><div><p class="eyebrow">LOCAL ARCADE / 01</p><h1>TANK BATTLE <span>ARENA</span></h1></div><button id="restart" type="button" hidden>↻ Restart (R)</button></header>
+    <section id="home-screen" class="home-screen" aria-labelledby="home-title">
+      <p class="eyebrow">CHOOSE YOUR MISSION</p>
+      <h2 id="home-title">Ready to roll?</h2>
+      <p>Choose a mode, pick your tank, and take the arena.</p>
+      <div class="mode-cards">
+        <button id="battle-mode" class="mode-card" type="button">
+          <span class="mode-icon" aria-hidden="true">⚔</span>
+          <strong>Battle Waves</strong>
+          <span>Survive enemy waves, collect supplies, and battle Scouts, Heavies, and Turrets.</span>
+          <b>Start battle →</b>
+        </button>
+        <button id="practice-mode" class="mode-card" type="button">
+          <span class="mode-icon" aria-hidden="true">◎</span>
+          <strong>Target Practice</strong>
+          <span>Train your aim against moving targets in a safe 60-second challenge.</span>
+          <b>Start practice →</b>
+        </button>
+      </div>
+      <p class="home-note">Your saved arena is reused in both modes. Choosing a mode starts a fresh run.</p>
+    </section>
+    <div id="game-screen" hidden>
+    <nav class="mode-controls" aria-label="Game controls">
+      <button id="home-button" type="button">← Home</button>
       <button id="edit-map" type="button">Build map</button>
       <button id="sound-toggle" type="button" aria-pressed="false">Sound: On</button>
     </nav>
@@ -53,6 +73,7 @@
     <footer><span><b>WASD / ↑↓←→</b> Move</span><span><b>MOUSE</b> Aim</span><span><b>CLICK / SPACE</b> Fire (hold)</span><span><b>R</b> Restart</span><span class="mission" id="mission">Survive the waves. Use cover.</span></footer>
     <p class="pickup-guide" id="pickup-guide">DRIVE OVER CRATES: <span class="health-pickup">[+] +30 HP</span> · <span class="shield-pickup">[S] 45 SHIELD</span> · <span class="infinite-ammo-pickup">[∞] INFINITE AMMO 8s</span></p>
     <p class="enemy-guide">ENEMIES: <span>Standard · balanced</span> / <span>Scout · fast, light armor</span> / <span>Heavy · slow, thick armor</span> / <span>Turret · stationary, faster fire</span></p>
+    </div>
     <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
   </main>
 </body>

@@ -8,6 +8,8 @@ Open `index.html` in a desktop browser (double-click it, or use your browser's F
 
 ## Play
 
+The game opens on a **Home screen**. Choose **Battle Waves** or **Target Practice** to begin. Use **Home** above the arena to return to the menu; gameplay and timers stop there. Choosing a mode starts a new run while keeping your tank selection and saved map.
+
 - Move: WASD or arrow keys.
 - Aim: move the mouse over the arena.
 - Fire: hold left click or Space. You start with 10 rounds; each shot uses one unless the infinite-ammo effect is active. Ammo regenerates automatically at one round every second, with no stockpile cap, in both modes. At zero, firing waits for the next round. Restarting or switching modes resets ammo to 10; wave changes do not.
@@ -41,9 +43,9 @@ Maps are saved locally with `localStorage`, not to GitHub. If browser storage is
 
 ## Target practice and sound
 
-Click **Target practice** above the arena for a 60-second aim session. Five moving bullseyes bounce off walls and arena edges. Each hit earns 100 points and replaces the target. The HUD shows hits, shots fired, accuracy, and time remaining; the final screen shows your results. You can move and shoot with the same controls, and targets never attack. There are no waves or pickups during practice.
+Choose **Target Practice** on the Home screen for a 60-second aim session. Five moving bullseyes bounce off walls and arena edges. Each hit earns 100 points and replaces the target. The HUD shows hits, shots fired, accuracy, and time remaining; the final screen shows your results. You can move and shoot with the same controls, and targets never attack. There are no waves or pickups during practice.
 
-Click **Battle waves** to return to survival mode. Switching modes starts a fresh run; Restart and Play again restart the current mode.
+Click **Home**, then choose **Battle Waves** to return to survival mode. Switching modes starts a fresh run; Restart and Play again restart the current mode.
 
 Arcade sound effects are generated locally with the browser's Web Audio API, with no downloaded assets. Click or press a key to enable audio, and use **Sound: On/Off** to mute or unmute. Sound covers shots, impacts, explosions, pickups, wave transitions, and round endings. If audio is unavailable, the game still runs silently.
 

@@ -55,3 +55,16 @@ footer b { color: #c2d1dd; }
 .tank-choice select:focus-visible { outline: 2px solid #9bdbff; outline-offset: 3px; }
 #tank-details { color: #c2d1dd; }
 .tank-choice-note { color: #899ba8; }
+
+[hidden] { display: none !important; }
+.home-screen { padding: clamp(24px, 6vw, 70px) 0; text-align: center; }
+.home-screen h2 { color: #edf7ff; }
+.home-screen > p { color: #a7b9c7; line-height: 1.7; }
+.mode-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; max-width: 880px; margin: 36px auto; }
+.mode-card { display: flex; flex-direction: column; align-items: flex-start; gap: 18px; padding: 30px; text-align: left; line-height: 1.7; }
+.mode-card strong { font-size: 24px; color: #80c8ff; }
+.mode-card > span:not(.mode-icon) { color: #a7b9c7; font-weight: normal; }
+.mode-card b { margin-top: auto; color: #ffe29b; }
+.mode-icon { color: #ffe29b; font-size: 42px; line-height: 1; }
+.home-note { font-size: 12px; }
+@media (max-width: 650px) { .mode-cards { grid-template-columns: 1fr; gap: 16px; } .mode-card { padding: 24px; } }
