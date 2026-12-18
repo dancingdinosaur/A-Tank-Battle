@@ -33,7 +33,14 @@ let wave, waveTimer, pickupTimer;
 let mode = "battle";
 let onHomeScreen = true;
 let currentScreen = "home", screenHistory = [];
-let selectedMap = "original", savedWalls = null;
+let selectedMap = "original";
+const CUSTOM_SLOTS = ["saved", "saved2", "saved3", "saved4", "saved5"];
+const savedMaps = Object.fromEntries(CUSTOM_SLOTS.map(key => [key, null]));
+function slotName(key) { return `Custom Map ${CUSTOM_SLOTS.indexOf(key) + 1}`; }
+function slotStorageKey(key) {
+  // Slot 1 keeps the original key so existing saved maps carry over automatically.
+  return key === "saved" ? MAP_STORAGE_KEY : `${MAP_STORAGE_KEY}-slot-${CUSTOM_SLOTS.indexOf(key) + 1}`;
+}
 const TUTORIAL_STORAGE_KEY = "tank-battle-tutorial-seen-v1";
 const MAP_PRESETS = {
   original: { name: "Original Arena", walls: DEFAULT_WALLS },
@@ -135,23 +142,27 @@ function validateMap(layout) {
 }
 
 function loadSavedMap() {
-  try {
-    const saved = localStorage.getItem(MAP_STORAGE_KEY);
-    if (saved) {
-      const layout = JSON.parse(saved);
-      if (!validateMap(layout)) {
-        savedWalls = layout.map(wall => ({ ...wall }));
-        walls = layout.map(wall => ({ ...wall }));
-        document.getElementById("map-summary").textContent = "Using your saved map · Build map to change it.";
+  for (const key of CUSTOM_SLOTS) {
+    try {
+      const stored = localStorage.getItem(slotStorageKey(key));
+      if (stored) {
+        const layout = JSON.parse(stored);
+        if (!validateMap(layout)) savedMaps[key] = layout.map(wall => ({ ...wall }));
       }
-    }
-  } catch { /* Private browsing or damaged data should not prevent play. */ }
+    } catch { /* One damaged slot or unavailable storage must not block other maps. */ }
+  }
 }
 
 // Editing is opened from map selection, before a run is created.
-function openMapEditor() {
+function openMapEditor(slot = null) {
   if (editing) return;
   mapBeforeEdit = walls.map(wall => ({ ...wall }));
+  const destination = slot || CUSTOM_SLOTS.find(key => !savedMaps[key]) || (CUSTOM_SLOTS.includes(selectedMap) ? selectedMap : "saved");
+  document.getElementById("save-slot").value = destination;
+  for (const key of CUSTOM_SLOTS) {
+    document.getElementById(`slot-option-${key}`).textContent = `${slotName(key)} — ${savedMaps[key] ? "saved" : "empty"}`;
+  }
+  if (slot && CUSTOM_SLOTS.includes(slot)) walls = (savedMaps[slot] || []).map(wall => ({ ...wall }));
   editing = true;
   ui["game-over"].hidden = true;
   document.getElementById("map-message").textContent = "Place or erase walls, then save to continue to tank selection.";
@@ -162,20 +173,22 @@ function openMapEditor() {
 function closeMapEditor(save) {
   if (!editing) return;
   let message = "";
+  const destination = document.getElementById("save-slot").value;
   if (save) {
     const error = validateMap(walls);
     if (error) { document.getElementById("map-message").textContent = error; return; }
-    savedWalls = walls.map(wall => ({ ...wall }));
+    if (!CUSTOM_SLOTS.includes(destination)) return;
+    savedMaps[destination] = walls.map(wall => ({ ...wall }));
     try {
-      localStorage.setItem(MAP_STORAGE_KEY, JSON.stringify(savedWalls));
-      message = "Map saved for next time.";
+      localStorage.setItem(slotStorageKey(destination), JSON.stringify(savedMaps[destination]));
+      message = `${slotName(destination)} saved for next time.`;
     } catch { message = "Map ready for this session. Browser storage is unavailable."; }
   } else walls = mapBeforeEdit;
   editing = false;
   goBack();
   if (save) {
     document.getElementById("map-summary").textContent = message;
-    selectMap("saved");
+    selectMap(destination);
   }
 }
 
@@ -270,7 +283,7 @@ function renderScreen(next) {
   document.body.classList.toggle("playing", next === "game");
   if (next === "maps") renderMapPreviews();
   if (next === "tanks") {
-    document.getElementById("loadout-caption").textContent = `${mode === "battle" ? "BATTLE WAVES" : "TARGET PRACTICE"} / ${selectedMap === "saved" ? "Your Saved Map" : MAP_PRESETS[selectedMap].name}`;
+    document.getElementById("loadout-caption").textContent = `${mode === "battle" ? "BATTLE WAVES" : "TARGET PRACTICE"} / ${CUSTOM_SLOTS.includes(selectedMap) ? slotName(selectedMap) : MAP_PRESETS[selectedMap].name}`;
     document.getElementById("start-game").textContent = mode === "battle" ? "Start battle" : "Start practice";
     renderTankPreviews();
   }
@@ -302,9 +315,9 @@ function setMode(nextMode) {
 }
 
 function selectMap(key) {
-  if (key === "saved" ? !savedWalls : !Object.hasOwn(MAP_PRESETS, key)) return;
+  if (CUSTOM_SLOTS.includes(key) ? !savedMaps[key] : !Object.hasOwn(MAP_PRESETS, key)) return;
   selectedMap = key;
-  walls = (key === "saved" ? savedWalls : MAP_PRESETS[key].walls).map(wall => ({ ...wall }));
+  walls = (CUSTOM_SLOTS.includes(key) ? savedMaps[key] : MAP_PRESETS[key].walls).map(wall => ({ ...wall }));
   navigateTo("tanks");
 }
 
@@ -319,11 +332,14 @@ function finishTutorial() {
 }
 
 function renderMapPreviews() {
-  document.getElementById("map-saved").disabled = !savedWalls;
-  document.getElementById("saved-map-description").textContent = savedWalls ? "Your custom battlefield, ready to play again." : "Build and save a map to unlock this choice.";
-  for (const key of [...Object.keys(MAP_PRESETS), "saved"]) {
+  for (const key of CUSTOM_SLOTS) {
+    document.getElementById(`map-${key}`).disabled = !savedMaps[key];
+    document.getElementById(`${key}-map-description`).textContent = savedMaps[key] ? "Saved and ready to play." : "Empty slot. Create your own map.";
+    document.getElementById(`edit-${key}`).textContent = savedMaps[key] ? "Edit map" : "Create map";
+  }
+  for (const key of [...Object.keys(MAP_PRESETS), ...CUSTOM_SLOTS]) {
     const thumbnail = document.getElementById(`preview-${key}`), pen = thumbnail.getContext("2d");
-    const layout = key === "saved" ? savedWalls || [] : MAP_PRESETS[key].walls;
+    const layout = CUSTOM_SLOTS.includes(key) ? savedMaps[key] || [] : MAP_PRESETS[key].walls;
     pen.fillStyle = "#131f25"; pen.fillRect(0, 0, 300, 200);
     pen.fillStyle = "#566b76";
     for (const wall of layout) pen.fillRect(wall.x / 4, wall.y / 4, wall.w / 4, wall.h / 4);
@@ -862,7 +878,7 @@ document.getElementById("back-button").addEventListener("click", goBack);
 document.getElementById("tutorial-button").addEventListener("click", () => navigateTo("tutorial"));
 document.getElementById("tutorial-done").addEventListener("click", finishTutorial);
 document.getElementById("start-game").addEventListener("click", startGame);
-for (const key of [...Object.keys(MAP_PRESETS), "saved"]) {
+for (const key of [...Object.keys(MAP_PRESETS), ...CUSTOM_SLOTS]) {
   document.getElementById(`map-${key}`).addEventListener("click", () => selectMap(key));
 }
 for (const key of Object.keys(PLAYER_TYPES)) {
@@ -878,7 +894,10 @@ document.getElementById("sound-toggle").addEventListener("click", () => {
   button.textContent = muted ? "Sound: Off" : "Sound: On";
   button.setAttribute("aria-pressed", String(muted));
 });
-document.getElementById("edit-map").addEventListener("click", openMapEditor);
+document.getElementById("edit-map").addEventListener("click", () => openMapEditor());
+for (const key of CUSTOM_SLOTS) {
+  document.getElementById(`edit-${key}`).addEventListener("click", () => openMapEditor(key));
+}
 document.getElementById("place-wall").addEventListener("click", () => setEditorTool("place"));
 document.getElementById("erase-wall").addEventListener("click", () => setEditorTool("erase"));
 document.getElementById("clear-map").addEventListener("click", () => { walls = []; lastPaintedCell = ""; });

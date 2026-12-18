@@ -52,3 +52,10 @@ body.playing #game-screen { width: min(100%, calc((100dvh - 76px) * 1.5)); margi
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media(max-width: 760px) { .map-cards { grid-template-columns: repeat(2,minmax(0,1fr)); } .tutorial-steps { grid-template-columns: 1fr; } .three-columns { gap: 10px; } .three-columns .choice-card { padding: 14px 8px; } .three-columns strong { font-size: 17px; } .three-columns span { font-size: 12px; } }
 @media(max-width: 500px) { body { padding: 70px 12px 20px; } .two-columns { grid-template-columns: 1fr; } .map-cards { gap: 10px; } .map-card strong { font-size: 17px; } .map-card span { font-size: 12px; } .battle-hud { font-size: 10px; gap: 6px 10px; padding: 5px; } }
+
+.custom-map-card { display: flex; flex-direction: column; gap: 10px; }
+.custom-map-card .choice-card { flex: 1; width: 100%; }
+.edit-slot { font-size: 14px; }
+.save-destination { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 16px 0; font-size: 14px; }
+.save-destination select { font: inherit; padding: 10px; background: #1c3041; color: #edf7ff; border: 1px solid #4b6579; border-radius: 4px; }
+.save-destination span { color: #a7b9c7; }

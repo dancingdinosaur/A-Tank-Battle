@@ -34,14 +34,14 @@ All choices start with 10 ammo, regenerate one round per second, and deal 15 dam
 
 ## Build your own map
 
-The map selection screen offers **Original Arena**, **Crossfire**, **Outposts**, **Open Field**, and **Your Saved Map**, each with a preview. Your Saved Map unlocks when a valid custom map is saved.
+The map selection screen offers **Original Arena**, **Crossfire**, **Outposts**, **Open Field**, and **five Custom Map slots**, each with a preview. Each slot unlocks for play after a valid map is saved. Your previously saved map is preserved as Custom Map 1.
 
 Click **Build your own map** on map selection to edit the battlefield before starting a run. Choose **Place wall** or **Erase wall**, then click or drag across the 80-pixel grid. Erasing an original obstacle removes the whole obstacle. The blue player-start area is protected.
 
 - **Clear map** starts an empty arena; **Original map** restores the original obstacles in the editor.
-- **Save & choose tank** validates the layout, saves it in this browser, and continues to tank selection. Leave wide, connected paths and enough open space for enemies to spawn safely. If a layout cannot be played, the editor explains what to fix.
+- **Save & choose tank** validates the layout, saves it to the chosen **Save to** slot in this browser, and continues to tank selection. Each slot has its own **Create map / Edit map** button. Saving replaces only the selected slot; other slots stay intact. Leave wide, connected paths and enough open space for enemies to spawn safely. If a layout cannot be played, the editor explains what to fix.
 - **Cancel** or **Back** discards unsaved edits and returns to map selection.
-- Your saved map is available next time in the same browser. Choose **Your Saved Map** to reuse it, or select another arena. Restart and new waves keep the map used by the current run.
+- Your saved map is available next time in the same browser. Choose any saved **Custom Map** slot to reuse it, or select another arena. Restart and new waves keep the map used by the current run.
 
 Maps are saved locally with `localStorage`, not to GitHub. If browser storage is blocked or cleared, the map cannot persist; the game displays a message if saving is unavailable. The layout still works for the current session.
 
