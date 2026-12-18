@@ -62,13 +62,13 @@ let audioContext, masterGain, muted = false, activeSounds = 0;
 // Enemy stats live in one table so balancing does not change the AI code.
 const ENEMY_TYPES = {
   standard: { name: "Standard", color: "#f26966", maxHp: 100, speedScale: 1, fireScale: 1 },
-  scout: { name: "Scout", color: "#ffab83", maxHp: 60, speedScale: 1.4, fireScale: 1.15 },
+  scout: { name: "Scout", color: "#ffab83", maxHp: 60, speedScale: 1.4, fireScale: 1 },
   heavy: { name: "Heavy", color: "#ce536c", maxHp: 180, speedScale: 0.65, fireScale: 1.25 },
   turret: { name: "Turret", color: "#e58a83", maxHp: 120, speedScale: 0, fireScale: 0.8 }
 };
 const PLAYER_TYPES = {
   standard: { name: "Regular", color: "#4dafff", detail: "100 HP · Balanced speed and firing" },
-  scout: { name: "Scout", color: "#9bd8ff", detail: "60 HP · 40% faster movement · 15% slower firing" },
+  scout: { name: "Scout", color: "#9bd8ff", detail: "60 HP · 40% faster movement · Regular firing rate" },
   heavy: { name: "Heavy", color: "#507ac7", detail: "180 HP · 35% slower movement · 25% slower firing" }
 };
 

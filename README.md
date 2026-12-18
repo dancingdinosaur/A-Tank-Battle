@@ -27,7 +27,7 @@ After choosing a map, select a **Regular**, **Scout**, or **Heavy** card, then p
 | Player tank | Health | Speed | Time between shots |
 | --- | --- | --- | --- |
 | Regular | 100 HP | 225 px/s | 0.28 seconds |
-| Scout | 60 HP | 315 px/s | 0.322 seconds |
+| Scout | 60 HP | 315 px/s | 0.28 seconds |
 | Heavy | 180 HP | 146.25 px/s | 0.35 seconds |
 
 All choices start with 10 ammo, regenerate one round per second, and deal 15 damage per hit. Healing and health bars use the chosen tank's maximum health. Tank selection is disabled while editing a map.
@@ -60,7 +60,7 @@ Arcade sound effects are generated locally with the browser's Web Audio API, wit
 | Enemy | Health | Movement | Firing interval | Appearance |
 | --- | --- | --- | --- | --- |
 | Standard | 100 | Normal | Normal | Red tank |
-| Scout | 60 | 40% faster | 15% longer | Peach tank with a chevron |
+| Scout | 60 | 40% faster | Normal | Peach tank with a chevron |
 | Heavy | 180 | 35% slower | 25% longer | Dark red tank with pale armor plates |
 | Turret | 120 | Stationary | 20% shorter | Round, bolted base |
 
