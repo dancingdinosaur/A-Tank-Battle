@@ -32,6 +32,23 @@ let player, enemies, bullets, particles, pickups, score, ended, lastTime;
 let wave, waveTimer, pickupTimer;
 let mode = "battle";
 let onHomeScreen = true;
+let currentScreen = "home", screenHistory = [];
+let selectedMap = "original", savedWalls = null;
+const TUTORIAL_STORAGE_KEY = "tank-battle-tutorial-seen-v1";
+const MAP_PRESETS = {
+  original: { name: "Original Arena", walls: DEFAULT_WALLS },
+  crossfire: { name: "Crossfire", walls: [
+    { x: 400, y: 160, w: 80, h: 160 }, { x: 720, y: 160, w: 80, h: 160 },
+    { x: 400, y: 480, w: 80, h: 160 }, { x: 720, y: 480, w: 80, h: 160 },
+    { x: 560, y: 360, w: 80, h: 80 }
+  ] },
+  outposts: { name: "Outposts", walls: [
+    { x: 320, y: 160, w: 80, h: 80 }, { x: 800, y: 160, w: 80, h: 80 },
+    { x: 480, y: 360, w: 80, h: 80 }, { x: 640, y: 360, w: 80, h: 80 },
+    { x: 320, y: 560, w: 80, h: 80 }, { x: 800, y: 560, w: 80, h: 80 }
+  ] },
+  open: { name: "Open Field", walls: [] }
+};
 let playerType = "standard";
 let targets = [], practiceTime = 60, shotsFired = 0, hits = 0;
 let audioContext, masterGain, muted = false, activeSounds = 0;
@@ -62,9 +79,9 @@ function makePlayer(type) {
 function choosePlayerTank(type) {
   if (editing || !Object.hasOwn(PLAYER_TYPES, type)) return;
   playerType = type;
-  document.getElementById("player-tank").value = type;
-  document.getElementById("tank-details").textContent = PLAYER_TYPES[type].detail;
-  restart();
+  for (const key of Object.keys(PLAYER_TYPES)) {
+    document.getElementById(`tank-${key}`).setAttribute("aria-pressed", String(key === type));
+  }
 }
 
 const PICKUP_TYPES = {
@@ -72,7 +89,7 @@ const PICKUP_TYPES = {
   shield: { color: "#80ddff", symbol: "S", label: "45 shield points" },
   infiniteAmmo: { color: "#ffe29b", symbol: "∞", label: "Infinite ammo for 8 seconds" }
 };
-const ui = Object.fromEntries(["player-hp", "match-summary", "wave", "wave-status", "effects", "score", "game-over", "result", "result-detail", "announcement", "ammo", "mission", "pickup-guide"].map(id => [id, document.getElementById(id)]));
+const ui = Object.fromEntries(["player-hp", "match-summary", "wave", "wave-status", "effects", "score", "game-over", "result", "result-detail", "announcement", "ammo"].map(id => [id, document.getElementById(id)]));
 
 function rectanglesOverlap(a, b) {
   return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
@@ -123,6 +140,7 @@ function loadSavedMap() {
     if (saved) {
       const layout = JSON.parse(saved);
       if (!validateMap(layout)) {
+        savedWalls = layout.map(wall => ({ ...wall }));
         walls = layout.map(wall => ({ ...wall }));
         document.getElementById("map-summary").textContent = "Using your saved map · Build map to change it.";
       }
@@ -130,39 +148,35 @@ function loadSavedMap() {
   } catch { /* Private browsing or damaged data should not prevent play. */ }
 }
 
+// Editing is opened from map selection, before a run is created.
 function openMapEditor() {
   if (editing) return;
-  editing = true; clearInput();
-  document.getElementById("player-tank").disabled = true;
   mapBeforeEdit = walls.map(wall => ({ ...wall }));
+  editing = true;
   ui["game-over"].hidden = true;
-  document.getElementById("map-editor").hidden = false;
-  document.getElementById("map-message").textContent = "Game paused. Place or erase walls, then save to start a fresh run.";
+  document.getElementById("map-message").textContent = "Place or erase walls, then save to continue to tank selection.";
   lastPaintedCell = "";
+  navigateTo("editor");
 }
 
 function closeMapEditor(save) {
   if (!editing) return;
+  let message = "";
   if (save) {
     const error = validateMap(walls);
     if (error) { document.getElementById("map-message").textContent = error; return; }
+    savedWalls = walls.map(wall => ({ ...wall }));
     try {
-      localStorage.setItem(MAP_STORAGE_KEY, JSON.stringify(walls));
-      ui.announcement.textContent = "Map saved for next time.";
-      document.getElementById("map-summary").textContent = "Using your saved map · Build map to change it.";
-    } catch {
-      ui.announcement.textContent = "Map applied for this session. Browser storage is unavailable.";
-      document.getElementById("map-summary").textContent = ui.announcement.textContent;
-    }
+      localStorage.setItem(MAP_STORAGE_KEY, JSON.stringify(savedWalls));
+      message = "Map saved for next time.";
+    } catch { message = "Map ready for this session. Browser storage is unavailable."; }
   } else walls = mapBeforeEdit;
-  editing = false; clearInput(); lastTime = undefined;
-  document.getElementById("player-tank").disabled = false;
-  document.getElementById("map-editor").hidden = true;
+  editing = false;
+  goBack();
   if (save) {
-    const message = ui.announcement.textContent;
-    restart(); ui.announcement.textContent = message;
-  } else ui["game-over"].hidden = !ended;
-  canvas.focus({ preventScroll: true });
+    document.getElementById("map-summary").textContent = message;
+    selectMap("saved");
+  }
 }
 
 function setEditorTool(tool) {
@@ -240,25 +254,90 @@ function playSound(kind) {
   oscillator.start(now); oscillator.stop(now + duration);
 }
 
-// Home is a separate screen: no gameplay or timers advance behind the menu.
-function showHome() {
-  if (editing) closeMapEditor(false);
-  onHomeScreen = true;
+// Navigation keeps a real screen history; hidden screens never advance gameplay.
+function renderScreen(next) {
+  currentScreen = next;
+  onHomeScreen = next !== "game";
   clearInput(); lastTime = undefined;
-  document.getElementById("home-screen").hidden = false;
-  document.getElementById("game-screen").hidden = true;
-  document.getElementById("restart").hidden = true;
-  document.getElementById("battle-mode").focus({ preventScroll: true });
+  for (const screen of ["home", "tutorial", "maps", "tanks"]) {
+    document.getElementById(`${screen}-screen`).hidden = next !== screen;
+  }
+  document.getElementById("game-screen").hidden = !["game", "editor"].includes(next);
+  document.getElementById("map-editor").hidden = next !== "editor";
+  document.getElementById("battle-hud").hidden = next !== "game";
+  document.getElementById("app-header").hidden = next === "game" || next === "editor";
+  document.getElementById("back-button").hidden = screenHistory.length === 0;
+  document.body.classList.toggle("playing", next === "game");
+  if (next === "maps") renderMapPreviews();
+  if (next === "tanks") {
+    document.getElementById("loadout-caption").textContent = `${mode === "battle" ? "BATTLE WAVES" : "TARGET PRACTICE"} / ${selectedMap === "saved" ? "Your Saved Map" : MAP_PRESETS[selectedMap].name}`;
+    document.getElementById("start-game").textContent = mode === "battle" ? "Start battle" : "Start practice";
+    renderTankPreviews();
+  }
+  if (next === "game" || next === "editor") canvas.focus({ preventScroll: true });
+  else document.getElementById(`${next}-title`).focus({ preventScroll: true });
+}
+
+function navigateTo(next) {
+  screenHistory.push(currentScreen);
+  renderScreen(next);
+}
+
+function goBack() {
+  if (!screenHistory.length) return;
+  if (editing) { walls = mapBeforeEdit; editing = false; }
+  renderScreen(screenHistory.pop());
+}
+
+function showHome() {
+  screenHistory = [];
+  renderScreen("home");
 }
 
 function setMode(nextMode) {
-  if (editing || !["battle", "practice"].includes(nextMode)) return;
+  if (!["battle", "practice"].includes(nextMode)) return;
   mode = nextMode;
-  onHomeScreen = false;
-  document.getElementById("home-screen").hidden = true;
-  document.getElementById("game-screen").hidden = false;
-  document.getElementById("restart").hidden = false;
+  document.getElementById("mode-caption").textContent = mode === "battle" ? "BATTLE WAVES" : "TARGET PRACTICE";
+  navigateTo("maps");
+}
+
+function selectMap(key) {
+  if (key === "saved" ? !savedWalls : !Object.hasOwn(MAP_PRESETS, key)) return;
+  selectedMap = key;
+  walls = (key === "saved" ? savedWalls : MAP_PRESETS[key].walls).map(wall => ({ ...wall }));
+  navigateTo("tanks");
+}
+
+function startGame() {
+  navigateTo("game");
   restart();
+}
+
+function finishTutorial() {
+  try { localStorage.setItem(TUTORIAL_STORAGE_KEY, "true"); } catch { /* Still allow play. */ }
+  showHome();
+}
+
+function renderMapPreviews() {
+  document.getElementById("map-saved").disabled = !savedWalls;
+  document.getElementById("saved-map-description").textContent = savedWalls ? "Your custom battlefield, ready to play again." : "Build and save a map to unlock this choice.";
+  for (const key of [...Object.keys(MAP_PRESETS), "saved"]) {
+    const thumbnail = document.getElementById(`preview-${key}`), pen = thumbnail.getContext("2d");
+    const layout = key === "saved" ? savedWalls || [] : MAP_PRESETS[key].walls;
+    pen.fillStyle = "#131f25"; pen.fillRect(0, 0, 300, 200);
+    pen.fillStyle = "#566b76";
+    for (const wall of layout) pen.fillRect(wall.x / 4, wall.y / 4, wall.w / 4, wall.h / 4);
+    pen.fillStyle = "#80c8ff"; pen.beginPath(); pen.arc(135 / 4, 100, 4, 0, Math.PI * 2); pen.fill();
+  }
+}
+
+function renderTankPreviews() {
+  for (const key of Object.keys(PLAYER_TYPES)) {
+    const thumbnail = document.getElementById(`tank-preview-${key}`), pen = thumbnail.getContext("2d");
+    pen.clearRect(0, 0, thumbnail.width, thumbnail.height);
+    const tank = makePlayer(key); tank.x = 100; tank.y = 65; tank.angle = -Math.PI / 4;
+    drawTank(tank, pen);
+  }
 }
 
 function makeTank(x, y, color) {
@@ -302,8 +381,6 @@ function restart() {
   if (mode === "practice") {
     for (let i = 0; i < 5; i++) targets.push(makePracticeTarget());
   } else startWave();
-  ui.mission.textContent = mode === "practice" ? "Hit moving targets. 60 seconds. No enemy fire." : "Survive the waves. Use cover.";
-  ui["pickup-guide"].hidden = mode === "practice";
   keys.clear(); mouse.down = false;
   ui["game-over"].hidden = true;
   ui.announcement.textContent = mode === "practice" ? "Target practice started. Hit moving targets for 60 seconds." : "Battle started.";
@@ -623,41 +700,41 @@ function update(dt) {
 }
 
 // Draw the hull and turret separately: driving and aiming are independent.
-function drawTank(tank) {
+function drawTank(tank, pen = ctx) {
   if (tank.hp <= 0) return;
-  ctx.save(); ctx.translate(tank.x, tank.y); ctx.rotate(tank.bodyAngle);
+  pen.save(); pen.translate(tank.x, tank.y); pen.rotate(tank.bodyAngle);
   if (tank.type === "turret") {
     // Stationary turrets have a round bolted base instead of tracks.
-    ctx.fillStyle = "#090f16"; ctx.beginPath(); ctx.arc(0, 0, 25, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = tank.color; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = "#c6cdd1";
-    for (const [x, y] of [[-16,-16],[16,-16],[-16,16],[16,16]]) ctx.fillRect(x - 2, y - 2, 4, 4);
+    pen.fillStyle = "#090f16"; pen.beginPath(); pen.arc(0, 0, 25, 0, Math.PI * 2); pen.fill();
+    pen.strokeStyle = tank.color; pen.lineWidth = 5;
+    pen.beginPath(); pen.arc(0, 0, 20, 0, Math.PI * 2); pen.stroke();
+    pen.fillStyle = "#c6cdd1";
+    for (const [x, y] of [[-16,-16],[16,-16],[-16,16],[16,16]]) pen.fillRect(x - 2, y - 2, 4, 4);
   } else {
-    ctx.fillStyle = "#060b10"; ctx.fillRect(-25, -25, 50, 13); ctx.fillRect(-25, 12, 50, 13);
-    ctx.fillStyle = "#53616a";
-    for (let i = -21; i <= 20; i += 9) { ctx.fillRect(i, -24, 4, 11); ctx.fillRect(i, 13, 4, 11); }
-    ctx.fillStyle = tank.color; ctx.fillRect(-22, -15, 44, 30);
-    ctx.fillStyle = "#ffffff33"; ctx.fillRect(-18, -12, 34, 4);
+    pen.fillStyle = "#060b10"; pen.fillRect(-25, -25, 50, 13); pen.fillRect(-25, 12, 50, 13);
+    pen.fillStyle = "#53616a";
+    for (let i = -21; i <= 20; i += 9) { pen.fillRect(i, -24, 4, 11); pen.fillRect(i, 13, 4, 11); }
+    pen.fillStyle = tank.color; pen.fillRect(-22, -15, 44, 30);
+    pen.fillStyle = "#ffffff33"; pen.fillRect(-18, -12, 34, 4);
     if (tank.type === "heavy") {
-      ctx.fillStyle = "#ffe0d1";
-      ctx.fillRect(-19, -14, 7, 28); ctx.fillRect(12, -14, 7, 28);
+      pen.fillStyle = "#ffe0d1";
+      pen.fillRect(-19, -14, 7, 28); pen.fillRect(12, -14, 7, 28);
     } else if (tank.type === "scout") {
-      ctx.strokeStyle = "#fff1d9"; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(-6, 0); ctx.lineTo(-14, 8); ctx.stroke();
+      pen.strokeStyle = "#fff1d9"; pen.lineWidth = 3;
+      pen.beginPath(); pen.moveTo(-14, -8); pen.lineTo(-6, 0); pen.lineTo(-14, 8); pen.stroke();
     }
   }
-  ctx.restore();
-  ctx.save(); ctx.translate(tank.x, tank.y); ctx.rotate(tank.angle);
-  ctx.fillStyle = "#090f16"; ctx.fillRect(0, -7, 38, 14);
-  ctx.fillStyle = tank.color; ctx.fillRect(0, -4, 38, 8);
-  ctx.fillStyle = tank.color; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = "#0a1625"; ctx.lineWidth = 3; ctx.stroke();
-  ctx.fillStyle = "#ffffff40"; ctx.fillRect(-5, -6, 8, 5);
-  ctx.restore();
+  pen.restore();
+  pen.save(); pen.translate(tank.x, tank.y); pen.rotate(tank.angle);
+  pen.fillStyle = "#090f16"; pen.fillRect(0, -7, 38, 14);
+  pen.fillStyle = tank.color; pen.fillRect(0, -4, 38, 8);
+  pen.fillStyle = tank.color; pen.beginPath(); pen.arc(0, 0, 13, 0, Math.PI * 2); pen.fill();
+  pen.strokeStyle = "#0a1625"; pen.lineWidth = 3; pen.stroke();
+  pen.fillStyle = "#ffffff40"; pen.fillRect(-5, -6, 8, 5);
+  pen.restore();
   if (tank.shield > 0) {
-    ctx.strokeStyle = "#80ddff"; ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.arc(tank.x, tank.y, 34, 0, Math.PI * 2); ctx.stroke();
+    pen.strokeStyle = "#80ddff"; pen.lineWidth = 3;
+    pen.beginPath(); pen.arc(tank.x, tank.y, 34, 0, Math.PI * 2); pen.stroke();
   }
 }
 
@@ -690,7 +767,7 @@ function drawTankStatus(tank) {
 }
 
 function draw() {
-  if (onHomeScreen) return;
+  if (onHomeScreen && !editing) return;
   ctx.fillStyle = "#131f25"; ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ctx.strokeStyle = "#1b2b32"; ctx.lineWidth = 1;
   ctx.beginPath();
@@ -753,7 +830,7 @@ canvas.addEventListener("mousemove", event => {
   if (editing && mouse.down) paintMap();
 });
 canvas.addEventListener("mousedown", event => {
-  if (onHomeScreen) return;
+  if (onHomeScreen && !editing) return;
   if (event.button !== 0) return;
   if (editing) {
     updateMouse(event); mouse.down = true; lastPaintedCell = ""; paintMap(); return;
@@ -781,8 +858,16 @@ function clearInput() { keys.clear(); mouse.down = false; }
 window.addEventListener("blur", clearInput);
 canvas.addEventListener("blur", clearInput);
 document.addEventListener("visibilitychange", () => { if (document.hidden) { clearInput(); lastTime = undefined; } });
-document.getElementById("home-button").addEventListener("click", showHome);
-document.getElementById("restart").addEventListener("click", restart);
+document.getElementById("back-button").addEventListener("click", goBack);
+document.getElementById("tutorial-button").addEventListener("click", () => navigateTo("tutorial"));
+document.getElementById("tutorial-done").addEventListener("click", finishTutorial);
+document.getElementById("start-game").addEventListener("click", startGame);
+for (const key of [...Object.keys(MAP_PRESETS), "saved"]) {
+  document.getElementById(`map-${key}`).addEventListener("click", () => selectMap(key));
+}
+for (const key of Object.keys(PLAYER_TYPES)) {
+  document.getElementById(`tank-${key}`).addEventListener("click", () => choosePlayerTank(key));
+}
 document.getElementById("play-again").addEventListener("click", restart);
 document.getElementById("battle-mode").addEventListener("click", () => setMode("battle"));
 document.getElementById("practice-mode").addEventListener("click", () => setMode("practice"));
@@ -793,7 +878,6 @@ document.getElementById("sound-toggle").addEventListener("click", () => {
   button.textContent = muted ? "Sound: Off" : "Sound: On";
   button.setAttribute("aria-pressed", String(muted));
 });
-document.getElementById("player-tank").addEventListener("change", event => choosePlayerTank(event.target.value));
 document.getElementById("edit-map").addEventListener("click", openMapEditor);
 document.getElementById("place-wall").addEventListener("click", () => setEditorTool("place"));
 document.getElementById("erase-wall").addEventListener("click", () => setEditorTool("erase"));
@@ -806,5 +890,7 @@ document.getElementById("cancel-map").addEventListener("click", () => closeMapEd
 window.addEventListener("pointerdown", unlockAudio);
 window.addEventListener("keydown", unlockAudio);
 loadSavedMap();
-showHome();
+let tutorialSeen = false;
+try { tutorialSeen = localStorage.getItem(TUTORIAL_STORAGE_KEY) === "true"; } catch { /* Show welcome. */ }
+renderScreen(tutorialSeen ? "home" : "tutorial");
 requestAnimationFrame(frame);

@@ -8,19 +8,21 @@ Open `index.html` in a desktop browser (double-click it, or use your browser's F
 
 ## Play
 
-The game opens on a **Home screen**. Choose **Battle Waves** or **Target Practice** to begin. Use **Home** above the arena to return to the menu; gameplay and timers stop there. Choosing a mode starts a new run while keeping your tank selection and saved map.
+First-time visitors see a short starting tutorial. You can replay it from **How to play** on Home. The setup flow is **Home → Mode → Map → Tank → Play**: choose Battle Waves or Target Practice, select a map, choose your tank, then press Start. The top-left **Back** button returns to the previous screen. Gameplay, buffs, ammo regeneration, and timers pause in menus; starting again creates a fresh run.
+
+The play screen contains the arena and a compact status display. Setup controls, sound settings, and instructions live in the menus and tutorial instead of above and below the battlefield.
 
 - Move: WASD or arrow keys.
 - Aim: move the mouse over the arena.
 - Fire: hold left click or Space. You start with 10 rounds; each shot uses one unless the infinite-ammo effect is active. Ammo regenerates automatically at one round every second, with no stockpile cap, in both modes. At zero, firing waits for the next round. Restarting or switching modes resets ammo to 10; wave changes do not.
 - Survive: destroy every red tank to clear a wave. Use the three-second break to reposition and collect crates.
-- Restart: press **R** or click Restart at any time, or Play again after a battle. R restarts the current mode, including after game over.
+- Restart: press **R** during play, or Play again after a battle. R restarts the current mode, including after game over.
 
 Small health bars follow the player and each enemy above their tanks. Regular player tanks and standard enemies start with 100 HP; Scouts and Heavies have their own health totals. Each hit deals 15 damage, so seven unshielded hits destroy a standard tank. Earn 100 points per hit and 500 bonus points per cleared wave. Your health and score carry across waves; the run ends when your tank is destroyed. The arena is 1200 × 800 game pixels and scales to fit the window. Keyboard controls work while the arena is focused; click it to restore focus. Switching away clears held controls.
 
 ## Choose your tank
 
-Use **YOUR TANK** above the arena to choose **Regular**, **Scout**, or **Heavy**. Changing the selection starts a fresh run in the current mode. Restart, new waves, and mode switches keep your selection; refreshing the page defaults to Regular. Player tanks mirror the enemy light/dark palettes in blue: medium blue Regular, light blue Scout, and dark blue Heavy, with the same role markings.
+After choosing a map, select a **Regular**, **Scout**, or **Heavy** card, then press **Start battle** or **Start practice**. Selection alone does not start the game. Restart, new waves, and mode switches keep your selection; refreshing the page defaults to Regular. Player tanks mirror the enemy light/dark palettes in blue: medium blue Regular, light blue Scout, and dark blue Heavy, with the same role markings.
 
 | Player tank | Health | Speed | Time between shots |
 | --- | --- | --- | --- |
@@ -32,12 +34,14 @@ All choices start with 10 ammo, regenerate one round per second, and deal 15 dam
 
 ## Build your own map
 
-Click **Build map** to pause and edit the battlefield. Choose **Place wall** or **Erase wall**, then click or drag across the 80-pixel grid. Erasing an original obstacle removes the whole obstacle. The blue player-start area is protected.
+The map selection screen offers **Original Arena**, **Crossfire**, **Outposts**, **Open Field**, and **Your Saved Map**, each with a preview. Your Saved Map unlocks when a valid custom map is saved.
+
+Click **Build your own map** on map selection to edit the battlefield before starting a run. Choose **Place wall** or **Erase wall**, then click or drag across the 80-pixel grid. Erasing an original obstacle removes the whole obstacle. The blue player-start area is protected.
 
 - **Clear map** starts an empty arena; **Original map** restores the original obstacles in the editor.
-- **Save map & play** validates the layout, saves it in this browser, and starts a fresh run in your current mode. Leave wide, connected paths and enough open space for enemies to spawn safely. If a layout cannot be played, the editor explains what to fix.
-- **Cancel** discards edits and resumes the previous game, including its score and timers.
-- Your saved map loads automatically next time in the same browser. Restart, new waves, and mode switches keep using it. Open Build map whenever you want a different layout.
+- **Save & choose tank** validates the layout, saves it in this browser, and continues to tank selection. Leave wide, connected paths and enough open space for enemies to spawn safely. If a layout cannot be played, the editor explains what to fix.
+- **Cancel** or **Back** discards unsaved edits and returns to map selection.
+- Your saved map is available next time in the same browser. Choose **Your Saved Map** to reuse it, or select another arena. Restart and new waves keep the map used by the current run.
 
 Maps are saved locally with `localStorage`, not to GitHub. If browser storage is blocked or cleared, the map cannot persist; the game displays a message if saving is unavailable. The layout still works for the current session.
 
@@ -45,7 +49,7 @@ Maps are saved locally with `localStorage`, not to GitHub. If browser storage is
 
 Choose **Target Practice** on the Home screen for a 60-second aim session. Five moving bullseyes bounce off walls and arena edges. Each hit earns 100 points and replaces the target. The HUD shows hits, shots fired, accuracy, and time remaining; the final screen shows your results. You can move and shoot with the same controls, and targets never attack. There are no waves or pickups during practice.
 
-Click **Home**, then choose **Battle Waves** to return to survival mode. Switching modes starts a fresh run; Restart and Play again restart the current mode.
+Use **Back** through tank and map selection to reach Home, then choose **Battle Waves** to return to survival mode. Switching modes starts a fresh run; Restart and Play again restart the current mode.
 
 Arcade sound effects are generated locally with the browser's Web Audio API, with no downloaded assets. Click or press a key to enable audio, and use **Sound: On/Off** to mute or unmute. Sound covers shots, impacts, explosions, pickups, wave transitions, and round endings. If audio is unavailable, the game still runs silently.
 
@@ -98,4 +102,6 @@ Map editing uses `paintMap()` for grid walls, `validateMap()` for spawn space an
 
 `ENEMY_TYPES` stores each enemy role’s stats. `enemyTypesForWave()` picks the wave lineup, and `makeEnemy()` applies the role and wave difficulty. All roles share bullet collision, shields, and damage handling.
 
-`makePlayer()` applies the selected tank role with a blue role palette and player controls. `choosePlayerTank()` updates the selection and starts a new run.
+`makePlayer()` applies the selected tank role with a blue role palette and player controls. `choosePlayerTank()` updates the selection; `startGame()` creates the run after setup.
+
+`navigateTo()`, `renderScreen()`, and `goBack()` manage screen history and clear held input. `renderMapPreviews()` draws arena thumbnails, and `renderTankPreviews()` uses the same drawing code as the game. Tutorial completion is remembered with a separate browser storage key.

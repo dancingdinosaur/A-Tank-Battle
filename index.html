@@ -9,72 +9,61 @@
   <script src="game.js" defer></script>
 </head>
 <body>
+  <button id="back-button" class="back-button" type="button" hidden aria-label="Go back to previous screen">← Back</button>
   <main>
-    <header><div><p class="eyebrow">LOCAL ARCADE / 01</p><h1>TANK BATTLE <span>ARENA</span></h1></div><button id="restart" type="button" hidden>↻ Restart (R)</button></header>
-    <section id="home-screen" class="home-screen" aria-labelledby="home-title">
-      <p class="eyebrow">CHOOSE YOUR MISSION</p>
-      <h2 id="home-title">Ready to roll?</h2>
-      <p>Choose a mode, pick your tank, and take the arena.</p>
-      <div class="mode-cards">
-        <button id="battle-mode" class="mode-card" type="button">
-          <span class="mode-icon" aria-hidden="true">⚔</span>
-          <strong>Battle Waves</strong>
-          <span>Survive enemy waves, collect supplies, and battle Scouts, Heavies, and Turrets.</span>
-          <b>Start battle →</b>
-        </button>
-        <button id="practice-mode" class="mode-card" type="button">
-          <span class="mode-icon" aria-hidden="true">◎</span>
-          <strong>Target Practice</strong>
-          <span>Train your aim against moving targets in a safe 60-second challenge.</span>
-          <b>Start practice →</b>
-        </button>
+    <header id="app-header"><p class="eyebrow">LOCAL ARCADE</p><h1>TANK BATTLE <span>ARENA</span></h1></header>
+    <section id="home-screen" class="menu-screen" aria-labelledby="home-title">
+      <h2 id="home-title" tabindex="-1">Choose your mission</h2>
+      <div class="cards two-columns">
+        <button id="battle-mode" class="choice-card" type="button"><span class="card-icon" aria-hidden="true">⚔</span><strong>Battle Waves</strong><span>Survive enemy waves and fight for a new high score.</span></button>
+        <button id="practice-mode" class="choice-card" type="button"><span class="card-icon" aria-hidden="true">◎</span><strong>Target Practice</strong><span>Train your aim against moving targets. 60 seconds. No enemy fire.</span></button>
       </div>
-      <p class="home-note">Your saved arena is reused in both modes. Choosing a mode starts a fresh run.</p>
+      <div class="menu-actions"><button id="tutorial-button" type="button">How to play</button><button id="sound-toggle" type="button" aria-pressed="false">Sound: On</button></div>
     </section>
-    <div id="game-screen" hidden>
-    <nav class="mode-controls" aria-label="Game controls">
-      <button id="home-button" type="button">← Home</button>
-      <button id="edit-map" type="button">Build map</button>
-      <button id="sound-toggle" type="button" aria-pressed="false">Sound: On</button>
-    </nav>
-    <div class="tank-choice">
-      <label for="player-tank">YOUR TANK</label>
-      <select id="player-tank">
-        <option value="standard">Regular</option>
-        <option value="scout">Scout</option>
-        <option value="heavy">Heavy</option>
-      </select>
-      <span id="tank-details">100 HP · Balanced speed and firing</span>
-      <span class="tank-choice-note">Changing tank starts a new run.</span>
-    </div>
-    <p id="map-summary" class="map-summary">Original arena · Build a map or play with this layout.</p>
-    <section id="map-editor" class="map-editor" hidden aria-label="Map builder">
-      <p><b>BUILD YOUR ARENA</b> · Click or drag on the grid. The blue area stays clear for your starting tank.</p>
-      <div class="editor-tools">
-        <button id="place-wall" type="button" aria-pressed="true">Place wall</button>
-        <button id="erase-wall" type="button" aria-pressed="false">Erase wall</button>
-        <button id="clear-map" type="button">Clear map</button>
-        <button id="default-map" type="button">Original map</button>
-        <button id="save-map" type="button">Save map &amp; play</button>
-        <button id="cancel-map" type="button">Cancel</button>
+    <section id="tutorial-screen" class="menu-screen" aria-labelledby="tutorial-title" hidden>
+      <p class="eyebrow">WELCOME, COMMANDER</p><h2 id="tutorial-title" tabindex="-1">Your first mission</h2>
+      <div class="tutorial-steps">
+        <article><span>01</span><h3>Move &amp; aim</h3><p>Use <b>WASD</b> or the <b>arrow keys</b> to move. Point your <b>mouse</b> to aim the cannon.</p></article>
+        <article><span>02</span><h3>Fire &amp; take cover</h3><p>Hold <b>left click</b> or <b>Space</b> to fire. Start with 10 rounds and gain one per second. Walls stop shots. Press <b>R</b> to restart.</p></article>
+        <article><span>03</span><h3>Stay in the fight</h3><p>Collect <b class="green">+ health</b>, <b class="cyan">S shields</b>, and <b class="gold">∞ infinite ammo</b>. Enemies can collect them too! Small bars above each tank show its health and shield.</p></article>
       </div>
-      <p id="map-message" role="status">Leave connected paths and room for enemies.</p>
+      <p class="help-note">Next: choose a mode, choose a map, then pick your tank. Back always returns to the previous screen.</p>
+      <button id="tutorial-done" class="primary" type="button">Let's play</button>
     </section>
-    <section class="hud" aria-label="Battle status">
-      <div class="score">WAVE <span id="wave">1</span> / SCORE <strong id="score">0000</strong></div>
-      <span id="match-summary">1 ENEMY LEFT</span>
-      <span id="player-hp" class="sr-only">Player health: 100 HP</span>
+    <section id="maps-screen" class="menu-screen" aria-labelledby="maps-title" hidden>
+      <p id="mode-caption" class="eyebrow">BATTLE WAVES</p><h2 id="maps-title" tabindex="-1">Choose your battlefield</h2>
+      <div class="cards map-cards">
+        <button id="map-original" class="choice-card map-card" type="button"><canvas id="preview-original" width="300" height="200" aria-hidden="true"></canvas><strong>Original Arena</strong><span>The classic mix of cover and open lanes.</span></button>
+        <button id="map-crossfire" class="choice-card map-card" type="button"><canvas id="preview-crossfire" width="300" height="200" aria-hidden="true"></canvas><strong>Crossfire</strong><span>Central cover and wide flanking routes.</span></button>
+        <button id="map-outposts" class="choice-card map-card" type="button"><canvas id="preview-outposts" width="300" height="200" aria-hidden="true"></canvas><strong>Outposts</strong><span>Scattered bunkers for quick cover changes.</span></button>
+        <button id="map-open" class="choice-card map-card" type="button"><canvas id="preview-open" width="300" height="200" aria-hidden="true"></canvas><strong>Open Field</strong><span>No walls. Keep moving and make every shot count.</span></button>
+        <button id="map-saved" class="choice-card map-card" type="button" disabled><canvas id="preview-saved" width="300" height="200" aria-hidden="true"></canvas><strong>Your Saved Map</strong><span id="saved-map-description">Build and save a map to unlock this choice.</span></button>
+      </div>
+      <div class="menu-actions"><button id="edit-map" type="button">Build your own map</button></div>
+      <p id="map-summary" class="help-note" role="status"></p>
     </section>
-    <div class="status-strip"><span id="wave-status">WAVE 1</span><span id="ammo">AMMO 10 · +1 / 1s</span><span id="effects">SHIELD 0 / INFINITE AMMO OFF</span></div>
-    <div class="arena">
-      <canvas id="game" width="1200" height="800" tabindex="0" aria-label="Tank Battle Arena. Move with WASD or arrow keys, aim with the mouse, shoot with Space or left click, restart with R."></canvas>
-      <div id="game-over" class="overlay" hidden><div><p class="eyebrow">BATTLE COMPLETE</p><h2 id="result">GAME OVER</h2><p id="result-detail"></p><button id="play-again" type="button">Play again ↗</button></div></div>
-    </div>
-    <footer><span><b>WASD / ↑↓←→</b> Move</span><span><b>MOUSE</b> Aim</span><span><b>CLICK / SPACE</b> Fire (hold)</span><span><b>R</b> Restart</span><span class="mission" id="mission">Survive the waves. Use cover.</span></footer>
-    <p class="pickup-guide" id="pickup-guide">DRIVE OVER CRATES: <span class="health-pickup">[+] +30 HP</span> · <span class="shield-pickup">[S] 45 SHIELD</span> · <span class="infinite-ammo-pickup">[∞] INFINITE AMMO 8s</span></p>
-    <p class="enemy-guide">ENEMIES: <span>Standard · balanced</span> / <span>Scout · fast, light armor</span> / <span>Heavy · slow, thick armor</span> / <span>Turret · stationary, faster fire</span></p>
-    </div>
-    <p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
+    <section id="tanks-screen" class="menu-screen" aria-labelledby="tanks-title" hidden>
+      <p id="loadout-caption" class="eyebrow"></p><h2 id="tanks-title" tabindex="-1">Choose your tank</h2>
+      <div class="cards three-columns">
+        <button id="tank-scout" class="choice-card" type="button" aria-pressed="false"><canvas id="tank-preview-scout" width="200" height="130" aria-hidden="true"></canvas><strong>Scout</strong><span>60 HP · Fast movement<br>Light armor, slower firing.</span></button>
+        <button id="tank-standard" class="choice-card" type="button" aria-pressed="true"><canvas id="tank-preview-standard" width="200" height="130" aria-hidden="true"></canvas><strong>Regular</strong><span>100 HP · Balanced movement<br>A reliable all-rounder.</span></button>
+        <button id="tank-heavy" class="choice-card" type="button" aria-pressed="false"><canvas id="tank-preview-heavy" width="200" height="130" aria-hidden="true"></canvas><strong>Heavy</strong><span>180 HP · Slow movement<br>Thick armor, slower firing.</span></button>
+      </div>
+      <div class="menu-actions"><button id="start-game" class="primary" type="button">Start battle</button></div>
+    </section>
+    <section id="game-screen" hidden aria-label="Game arena">
+      <section id="map-editor" class="editor-panel" hidden aria-label="Map builder">
+        <h2>Build your battlefield</h2><p>Click or drag to paint walls. The blue starting area must stay clear.</p>
+        <div class="editor-tools"><button id="place-wall" type="button" aria-pressed="true">Place wall</button><button id="erase-wall" type="button" aria-pressed="false">Erase wall</button><button id="clear-map" type="button">Clear</button><button id="default-map" type="button">Original map</button><button id="save-map" class="primary" type="button">Save &amp; choose tank</button><button id="cancel-map" type="button">Cancel</button></div>
+        <p id="map-message" role="status"></p>
+      </section>
+      <div class="arena">
+        <canvas id="game" width="1200" height="800" tabindex="0" aria-label="Tank arena. WASD or arrows to move, mouse to aim, click or Space to fire, R to restart."></canvas>
+        <div id="battle-hud" class="battle-hud"><span>WAVE <b id="wave">1</b></span><span>SCORE <b id="score">0000</b></span><span id="match-summary"></span><span id="ammo"></span><span id="effects"></span></div>
+        <div id="game-over" class="overlay" hidden><div><h2 id="result">GAME OVER</h2><p id="result-detail"></p><button id="play-again" class="primary" type="button">Play again</button></div></div>
+      </div>
+    </section>
+    <p id="player-hp" class="sr-only"></p><p id="wave-status" class="sr-only"></p><p id="announcement" class="sr-only" role="status" aria-live="polite"></p>
   </main>
 </body>
 </html>
