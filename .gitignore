@@ -1,0 +1,4 @@
+
+# Generated multiplayer Worker build and local runtime files
+multiplayer/dist/
+multiplayer/.wrangler/

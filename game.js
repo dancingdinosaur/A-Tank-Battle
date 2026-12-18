@@ -272,7 +272,7 @@ function renderScreen(next) {
   currentScreen = next;
   onHomeScreen = next !== "game";
   clearInput(); lastTime = undefined;
-  for (const screen of ["home", "tutorial", "maps", "tanks"]) {
+  for (const screen of ["home", "tutorial", "maps", "tanks", "rooms"]) {
     document.getElementById(`${screen}-screen`).hidden = next !== screen;
   }
   document.getElementById("game-screen").hidden = !["game", "editor"].includes(next);
@@ -281,10 +281,12 @@ function renderScreen(next) {
   document.getElementById("app-header").hidden = next === "game" || next === "editor";
   document.getElementById("back-button").hidden = screenHistory.length === 0;
   document.body.classList.toggle("playing", next === "game");
+  if (next === "rooms") renderRoomPanel();
   if (next === "maps") renderMapPreviews();
   if (next === "tanks") {
-    document.getElementById("loadout-caption").textContent = `${mode === "battle" ? "BATTLE WAVES" : "TARGET PRACTICE"} / ${CUSTOM_SLOTS.includes(selectedMap) ? slotName(selectedMap) : MAP_PRESETS[selectedMap].name}`;
-    document.getElementById("start-game").textContent = mode === "battle" ? "Start battle" : "Start practice";
+    const mapName = mode === "duel" && duelRole === "guest" ? `ROOM ${duelJoinCode}` : CUSTOM_SLOTS.includes(selectedMap) ? slotName(selectedMap) : MAP_PRESETS[selectedMap].name;
+    document.getElementById("loadout-caption").textContent = `${mode === "duel" ? "ONLINE 1V1" : mode === "battle" ? "BATTLE WAVES" : "TARGET PRACTICE"} / ${mapName}`;
+    document.getElementById("start-game").textContent = mode === "duel" ? (duelRole === "host" ? "Create room" : "Join room") : mode === "battle" ? "Start battle" : "Start practice";
     renderTankPreviews();
   }
   if (next === "game" || next === "editor") canvas.focus({ preventScroll: true });
@@ -298,18 +300,21 @@ function navigateTo(next) {
 
 function goBack() {
   if (!screenHistory.length) return;
+  if (mode === "duel") leaveDuel();
   if (editing) { walls = mapBeforeEdit; editing = false; }
   renderScreen(screenHistory.pop());
 }
 
 function showHome() {
+  leaveDuel();
   screenHistory = [];
   renderScreen("home");
 }
 
 function setMode(nextMode) {
-  if (!["battle", "practice"].includes(nextMode)) return;
+  if (!["battle", "practice", "duel"].includes(nextMode)) return;
   mode = nextMode;
+  if (mode === "duel") { navigateTo("rooms"); return; }
   document.getElementById("mode-caption").textContent = mode === "battle" ? "BATTLE WAVES" : "TARGET PRACTICE";
   navigateTo("maps");
 }
@@ -322,6 +327,7 @@ function selectMap(key) {
 }
 
 function startGame() {
+  if (mode === "duel") { connectDuel(); return; }
   navigateTo("game");
   restart();
 }
@@ -387,6 +393,11 @@ function makeEnemy(type, x, y, number, index = 0) {
 // Reset state without starting another animation loop or adding duplicate listeners.
 function restart() {
   if (editing || onHomeScreen) return;
+  if (mode === "duel") { requestDuelRematch(); return; }
+  document.getElementById("play-again").disabled = false;
+  document.getElementById("play-again").textContent = "Play again";
+  document.getElementById("wave-label").textContent = "WAVE";
+  document.getElementById("score-label").textContent = "SCORE";
   player = makePlayer(playerType);
   player.ammo = STARTING_AMMO;
   player.ammoTimer = 0;
@@ -624,6 +635,7 @@ function updatePractice(dt) {
 // Delta time gives the same movement speed on fast and slow screens.
 function update(dt) {
   if (onHomeScreen) return;
+  if (mode === "duel") { updateDuel(dt); return; }
   if (editing) return;
   for (const p of particles) { p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; }
   particles = particles.filter(p => p.life > 0);
@@ -885,6 +897,7 @@ for (const key of Object.keys(PLAYER_TYPES)) {
   document.getElementById(`tank-${key}`).addEventListener("click", () => choosePlayerTank(key));
 }
 document.getElementById("play-again").addEventListener("click", restart);
+document.getElementById("duel-mode").addEventListener("click", () => setMode("duel"));
 document.getElementById("battle-mode").addEventListener("click", () => setMode("battle"));
 document.getElementById("practice-mode").addEventListener("click", () => setMode("practice"));
 document.getElementById("sound-toggle").addEventListener("click", () => {

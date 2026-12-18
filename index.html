@@ -6,6 +6,7 @@
   <title>Tank Battle Arena</title>
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="style.css">
+  <script src="online.js" defer></script>
   <script src="game.js" defer></script>
 </head>
 <body>
@@ -14,9 +15,10 @@
     <header id="app-header"><p class="eyebrow">LOCAL ARCADE</p><h1>TANK BATTLE <span>ARENA</span></h1></header>
     <section id="home-screen" class="menu-screen" aria-labelledby="home-title">
       <h2 id="home-title" tabindex="-1">Choose your mission</h2>
-      <div class="cards two-columns">
+      <div class="cards three-columns">
         <button id="battle-mode" class="choice-card" type="button"><span class="card-icon" aria-hidden="true">⚔</span><strong>Battle Waves</strong><span>Survive enemy waves and fight for a new high score.</span></button>
         <button id="practice-mode" class="choice-card" type="button"><span class="card-icon" aria-hidden="true">◎</span><strong>Target Practice</strong><span>Train your aim against moving targets. 60 seconds. No enemy fire.</span></button>
+        <button id="duel-mode" class="choice-card" type="button"><span class="card-icon" aria-hidden="true">⚑</span><strong>Online 1v1</strong><span>Host a room, share the code, and duel a friend online.</span></button>
       </div>
       <div class="menu-actions"><button id="tutorial-button" type="button">How to play</button><button id="sound-toggle" type="button" aria-pressed="false">Sound: On</button></div>
     </section>
@@ -29,6 +31,16 @@
       </div>
       <p class="help-note">Next: choose a mode, choose a map, then pick your tank. Back always returns to the previous screen.</p>
       <button id="tutorial-done" class="primary" type="button">Let's play</button>
+    </section>
+    <section id="rooms-screen" class="menu-screen" aria-labelledby="rooms-title" hidden>
+      <p class="eyebrow">ONLINE 1V1</p><h2 id="rooms-title" tabindex="-1">Challenge a friend</h2>
+      <div id="room-options" class="cards two-columns">
+        <article class="room-card"><h3>Host a room</h3><p>Choose the map and your tank, then send the room code to your friend.</p><button id="host-room" class="primary" type="button">Choose map</button></article>
+        <article class="room-card"><h3>Join a room</h3><p>Enter your friend's six-character code, then choose your tank.</p><label for="join-code">Room code</label><input id="join-code" maxlength="6" autocomplete="off" spellcheck="false" placeholder="ABC234"><button id="join-room" class="primary" type="button">Choose tank</button></article>
+      </div>
+      <div id="room-waiting" class="room-card" hidden><p>YOUR ROOM CODE</p><strong id="room-code-display"></strong><button id="copy-room-code" type="button">Copy code</button><p id="lobby-status" role="status">Waiting for your friend…</p></div>
+      <p id="room-message" class="help-note" role="status"></p>
+      <p class="help-note">Two players per room. The host selects the map. Both players need an internet connection.</p>
     </section>
     <section id="maps-screen" class="menu-screen" aria-labelledby="maps-title" hidden>
       <p id="mode-caption" class="eyebrow">BATTLE WAVES</p><h2 id="maps-title" tabindex="-1">Choose your battlefield</h2>
@@ -53,6 +65,7 @@
         <button id="tank-standard" class="choice-card" type="button" aria-pressed="true"><canvas id="tank-preview-standard" width="200" height="130" aria-hidden="true"></canvas><strong>Regular</strong><span>100 HP · Balanced movement<br>A reliable all-rounder.</span></button>
         <button id="tank-heavy" class="choice-card" type="button" aria-pressed="false"><canvas id="tank-preview-heavy" width="200" height="130" aria-hidden="true"></canvas><strong>Heavy</strong><span>180 HP · Slow movement<br>Thick armor, slower firing.</span></button>
       </div>
+      <p id="connection-message" class="help-note" role="status"></p>
       <div class="menu-actions"><button id="start-game" class="primary" type="button">Start battle</button></div>
     </section>
     <section id="game-screen" hidden aria-label="Game arena">
@@ -64,7 +77,7 @@
       </section>
       <div class="arena">
         <canvas id="game" width="1200" height="800" tabindex="0" aria-label="Tank arena. WASD or arrows to move, mouse to aim, click or Space to fire, R to restart."></canvas>
-        <div id="battle-hud" class="battle-hud"><span>WAVE <b id="wave">1</b></span><span>SCORE <b id="score">0000</b></span><span id="match-summary"></span><span id="ammo"></span><span id="effects"></span></div>
+        <div id="battle-hud" class="battle-hud"><span><span id="wave-label">WAVE</span> <b id="wave">1</b></span><span><span id="score-label">SCORE</span> <b id="score">0000</b></span><span id="match-summary"></span><span id="ammo"></span><span id="effects"></span></div>
         <div id="game-over" class="overlay" hidden><div><h2 id="result">GAME OVER</h2><p id="result-detail"></p><button id="play-again" class="primary" type="button">Play again</button></div></div>
       </div>
     </section>

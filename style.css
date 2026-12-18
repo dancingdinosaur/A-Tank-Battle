@@ -59,3 +59,9 @@ body.playing #game-screen { width: min(100%, calc((100dvh - 76px) * 1.5)); margi
 .save-destination { display: flex; align-items: center; flex-wrap: wrap; justify-content: center; gap: 12px; margin: 16px 0; font-size: 14px; }
 .save-destination select { font: inherit; padding: 10px; background: #1c3041; color: #edf7ff; border: 1px solid #4b6579; border-radius: 4px; }
 .save-destination span { color: #a7b9c7; }
+
+.room-card { background: #142331; border: 1px solid #3b5365; border-radius: 6px; padding: 28px; display: flex; flex-direction: column; align-items: center; gap: 18px; line-height: 1.7; }
+.room-card h3, .room-card p { margin: 0; }
+.room-card input { font: bold 24px "Courier New", monospace; text-align: center; text-transform: uppercase; padding: 12px; width: 200px; color: #edf7ff; background: #0b1721; border: 1px solid #80c8ff; border-radius: 4px; }
+#room-code-display { color: #ffe29b; font-size: clamp(30px, 7vw, 54px); letter-spacing: 8px; user-select: all; }
+#room-waiting { max-width: 600px; margin: 24px auto; }

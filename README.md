@@ -1,14 +1,14 @@
 # Tank Battle Arena
 
-A local, dependency-free HTML5 Canvas tank survival game.
+An HTML5 Canvas tank game with offline modes and online room-code duels.
 
 ## Launch
 
-Open `index.html` in a desktop browser (double-click it, or use your browser's File → Open menu). Keep `index.html`, `style.css`, and `game.js` in the same folder. No installation, server, internet connection, or build step is needed.
+Open `index.html` in a desktop browser (double-click it, or use your browser's File → Open menu). Keep `index.html`, `style.css`, and `game.js` in the same folder. Battle Waves and Target Practice need no installation, server, internet connection, or build step. Online 1v1 needs the published website and an internet connection.
 
 ## Play
 
-First-time visitors see a short starting tutorial. You can replay it from **How to play** on Home. The setup flow is **Home → Mode → Map → Tank → Play**: choose Battle Waves or Target Practice, select a map, choose your tank, then press Start. The top-left **Back** button returns to the previous screen. Gameplay, buffs, ammo regeneration, and timers pause in menus; starting again creates a fresh run.
+First-time visitors see a short starting tutorial. You can replay it from **How to play** on Home. The setup flow is **Home → Mode → Map → Tank → Play**: choose Battle Waves, Target Practice, or Online 1v1, select a map, choose your tank, then press Start. The top-left **Back** button returns to the previous screen. Gameplay, buffs, ammo regeneration, and timers pause in menus; starting again creates a fresh run.
 
 The play screen contains the arena and a compact status display. Setup controls, sound settings, and instructions live in the menus and tutorial instead of above and below the battlefield.
 
@@ -19,6 +19,22 @@ The play screen contains the arena and a compact status display. Setup controls,
 - Restart: press **R** during play, or Play again after a battle. R restarts the current mode, including after game over.
 
 Small health bars follow the player and each enemy above their tanks. Regular player tanks and standard enemies start with 100 HP; Scouts and Heavies have their own health totals. Each hit deals 15 damage, so seven unshielded hits destroy a standard tank. Earn 100 points per hit and 500 bonus points per cleared wave. Your health and score carry across waves; the run ends when your tank is destroyed. The arena is 1200 × 800 game pixels and scales to fit the window. Keyboard controls work while the arena is focused; click it to restore focus. Switching away clears held controls.
+
+## Online 1v1
+
+Open [the published game](https://dancingdinosaur.github.io/A-Tank-Battle/) on two computers or browser tabs.
+
+1. Choose **Online 1v1 → Host a room**. Pick any preset or saved custom map, choose a tank, and press **Create room**.
+2. Copy the six-character room code and send it to a friend.
+3. Your friend chooses **Online 1v1 → Join a room**, enters the code, chooses a tank, and presses **Join room**. They automatically receive the host's map.
+4. Both tanks spawn with a three-second countdown. Destroy your opponent to win.
+5. After a completed fight, both players can choose **Rematch** (or press R) to start another round. **Back** leaves the room.
+
+Each room has exactly two players. Players choose their own tank type. Duels use normal ammo, movement, damage, cover, and pickup rules; enemy AI and waves are disabled. The opponent appears in a red palette while your own tank appears blue. If a player leaves or loses their connection for about fifteen seconds, the round ends. Rooms expire after one hour. The room code is not an account login; anyone you give it to can occupy the second slot.
+
+`online.js` sends controls to the room server and smoothly renders its snapshots. The server owns positions, damage, ammo, and room membership; clients cannot set their own health or teleport by sending coordinates. Snapshots update through short HTTP polling requests, so responsiveness depends on each player's connection. Battle Waves and Target Practice never call this server.
+
+The room service is hosted with Sites at `https://tank-battle-arena-duel.browncondor1.chatgpt.site`. GitHub Pages continues hosting the game files. Browser CORS access is configured for `https://dancingdinosaur.github.io`; offline file copies still play the offline modes.
 
 ## Choose your tank
 
@@ -105,3 +121,18 @@ Map editing uses `paintMap()` for grid walls, `validateMap()` for spawn space an
 `makePlayer()` applies the selected tank role with a blue role palette and player controls. `choosePlayerTank()` updates the selection; `startGame()` creates the run after setup.
 
 `navigateTo()`, `renderScreen()`, and `goBack()` manage screen history and clear held input. `renderMapPreviews()` draws arena thumbnails, and `renderTankPreviews()` uses the same drawing code as the game. Tutorial completion is remembered with a separate browser storage key.
+
+## Multiplayer server development
+
+Server source lives in `multiplayer/worker/`. `simulation.mjs` contains duel physics and rules; `index.mjs` implements create/join/sync/leave/rematch endpoints. D1 stores rooms with optimistic version checks to handle simultaneous requests safely. Room session tokens are returned only to their player and sent in the `X-Room-Token` header. The SQL schema is in `multiplayer/drizzle/`.
+
+With Node.js 22.13 or later, run:
+
+```sh
+node multiplayer/tests/server.test.mjs
+node multiplayer/tests/client.test.mjs
+```
+
+The server tests use Node's built-in SQLite module, without npm dependencies. The client tests run two isolated browser-like JavaScript contexts against the real server handlers and SQLite. These tests cover synchronization and state handling; they do not replace visual browser QA.
+
+To package the Worker, run `node build.mjs` from `multiplayer/`. Deployment uses the Sites source workflow and the tracked `.openai/hosting.json`; D1 migrations are applied during publication. Updating GitHub Pages alone does not deploy server changes.
