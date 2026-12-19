@@ -730,11 +730,12 @@ function update(dt) {
 // Draw the hull and turret separately: driving and aiming are independent.
 function drawTank(tank, pen = ctx) {
   if (tank.hp <= 0) return;
+  const bodyColor=tank.damageFlashUntil>performance.now()?"#fff0ca":tank.color;
   pen.save(); pen.translate(tank.x, tank.y); pen.rotate(tank.bodyAngle);
   if (tank.type === "turret") {
     // Stationary turrets have a round bolted base instead of tracks.
     pen.fillStyle = "#090f16"; pen.beginPath(); pen.arc(0, 0, 25, 0, Math.PI * 2); pen.fill();
-    pen.strokeStyle = tank.color; pen.lineWidth = 5;
+    pen.strokeStyle = bodyColor; pen.lineWidth = 5;
     pen.beginPath(); pen.arc(0, 0, 20, 0, Math.PI * 2); pen.stroke();
     pen.fillStyle = "#c6cdd1";
     for (const [x, y] of [[-16,-16],[16,-16],[-16,16],[16,16]]) pen.fillRect(x - 2, y - 2, 4, 4);
@@ -742,7 +743,7 @@ function drawTank(tank, pen = ctx) {
     pen.fillStyle = "#060b10"; pen.fillRect(-25, -25, 50, 13); pen.fillRect(-25, 12, 50, 13);
     pen.fillStyle = "#53616a";
     for (let i = -21; i <= 20; i += 9) { pen.fillRect(i, -24, 4, 11); pen.fillRect(i, 13, 4, 11); }
-    pen.fillStyle = tank.color; pen.fillRect(-22, -15, 44, 30);
+    pen.fillStyle = bodyColor; pen.fillRect(-22, -15, 44, 30);
     pen.fillStyle = "#ffffff33"; pen.fillRect(-18, -12, 34, 4);
     if (tank.type === "heavy") {
       pen.fillStyle = "#ffe0d1";
@@ -755,12 +756,12 @@ function drawTank(tank, pen = ctx) {
   pen.restore();
   pen.save(); pen.translate(tank.x, tank.y); pen.rotate(tank.angle);
   pen.fillStyle = "#090f16"; pen.fillRect(0, -7, 38, 14);
-  pen.fillStyle = tank.color; pen.fillRect(0, -4, 38, 8);
-  pen.fillStyle = tank.color; pen.beginPath(); pen.arc(0, 0, 13, 0, Math.PI * 2); pen.fill();
+  pen.fillStyle = bodyColor; pen.fillRect(0, -4, 38, 8);
+  pen.fillStyle = bodyColor; pen.beginPath(); pen.arc(0, 0, 13, 0, Math.PI * 2); pen.fill();
   pen.strokeStyle = "#0a1625"; pen.lineWidth = 3; pen.stroke();
   pen.fillStyle = "#ffffff40"; pen.fillRect(-5, -6, 8, 5);
   pen.restore();
-  if (tank.shield > 0) {
+  if ((tank.displayShield??tank.shield) > 0) {
     pen.strokeStyle = "#80ddff"; pen.lineWidth = 3;
     pen.beginPath(); pen.arc(tank.x, tank.y, 34, 0, Math.PI * 2); pen.stroke();
   }
@@ -769,24 +770,25 @@ function drawTank(tank, pen = ctx) {
 // Small bars follow each tank in arena coordinates and stay visible at the edges.
 function drawTankStatus(tank) {
   if (tank.hp <= 0) return;
+  const hp=tank.displayHp??tank.hp,shield=tank.displayShield??tank.shield;
   const width = 44, height = 5;
   const shieldWidth = 32;
   // Reserve space for shield points and the ammo icon so nothing clips at the edge.
-  const shieldSpace = tank.shield > 0 ? 60 : 0;
+  const shieldSpace = shield > 0 ? 60 : 0;
   const totalWidth = width + shieldSpace + (tank.infiniteAmmo > 0 ? 20 : 0);
   const x = Math.max(2, Math.min(WIDTH - totalWidth - 2, tank.x - width / 2));
   const y = Math.max(8, tank.y - 44);
   ctx.fillStyle = "#060b10"; ctx.fillRect(x - 1, y - 1, width + 2, height + 2);
   ctx.fillStyle = "#34414a"; ctx.fillRect(x, y, width, height);
-  ctx.fillStyle = tank.color; ctx.fillRect(x, y, width * Math.max(0, Math.min(1, tank.hp / tank.maxHp)), height);
-  if (tank.shield > 0) {
+  ctx.fillStyle = tank.color; ctx.fillRect(x, y, width * Math.max(0, Math.min(1, hp / tank.maxHp)), height);
+  if (shield > 0) {
     const shieldX = x + width + 6;
     ctx.fillStyle = "#060b10"; ctx.fillRect(shieldX - 1, y - 1, shieldWidth + 2, height + 2);
     ctx.fillStyle = tank === player ? "#243b49" : "#492b30"; ctx.fillRect(shieldX, y, shieldWidth, height);
     ctx.fillStyle = tank === player ? "#80ddff" : "#ffabab";
-    ctx.fillRect(shieldX, y, shieldWidth * Math.min(1, tank.shield / 45), height);
+    ctx.fillRect(shieldX, y, shieldWidth * Math.min(1, shield / 45), height);
     ctx.font = "bold 11px Courier New"; ctx.textAlign = "left";
-    ctx.fillText(String(tank.shield), shieldX + shieldWidth + 4, y + 7);
+    ctx.fillText(String(shield), shieldX + shieldWidth + 4, y + 7);
   }
   if (tank.infiniteAmmo > 0) {
     ctx.fillStyle = "#ffe29b"; ctx.font = "bold 14px Courier New"; ctx.textAlign = "center";

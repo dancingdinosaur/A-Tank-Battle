@@ -32,7 +32,7 @@ export function newDuel(walls, type, now) {
   const spots=reachableSpots(walls).filter(p=>Math.hypot(p.x-135,p.y-400)>=600);
   if(!spots.length)throw new Error('Map needs more space for two starting tanks.');
   const spawn=spots[Math.floor(Math.random()*spots.length)];
-  return {phase:'waiting',round:1,firePress:[0,0],queuedFire:[false,false],walls,players:[makeDuelTank(type,135,400),null],spawn,bullets:[],pickups:[],pickupTimer:18,lastTick:now,startAt:0,winner:null,reason:'',lastSeen:[now,0],inputs:[{},{}],seq:[-1,-1],expires:now+3600000};
+  return {phase:'waiting',round:1,impactSeq:0,impacts:[],firePress:[0,0],queuedFire:[false,false],walls,players:[makeDuelTank(type,135,400),null],spawn,bullets:[],pickups:[],pickupTimer:18,lastTick:now,startAt:0,winner:null,reason:'',lastSeen:[now,0],inputs:[{},{}],seq:[-1,-1],expires:now+3600000};
 }
 function stepDuel(s,dt,now){
   for(let i=0;i<2;i++){
@@ -61,7 +61,11 @@ function stepDuel(s,dt,now){
       if(!openAt(b.x,b.y,s.walls,4)){b.life=0;break;}
       const target=s.players[1-b.owner];
       if(Math.hypot(b.x-target.x,b.y-target.y)<27){
-        const absorbed=Math.min(15,target.shield);target.shield-=absorbed;target.hp=Math.max(0,target.hp-(15-absorbed));b.life=0;
+        const absorbed=Math.min(15,target.shield),damage=Math.min(target.hp,15-absorbed);
+        target.shield-=absorbed;target.hp=Math.max(0,target.hp-damage);b.life=0;
+        s.impactSeq=(s.impactSeq||0)+1;s.impacts ||= [];
+        s.impacts.push({seq:s.impactSeq,id:`${s.round||1}:hit:${s.impactSeq}`,bulletId:b.id,shot:b.shot,owner:b.owner,target:1-b.owner,hpDamage:damage,shieldDamage:absorbed});
+        if(s.impacts.length>64)s.impacts.shift();
       }
     }
   }

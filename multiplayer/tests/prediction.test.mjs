@@ -48,4 +48,34 @@ clock=800;run('updateDuel(1/60);');assert(Math.abs(run('enemies[0].x')-1050)<.00
 // Large idle corrections are rate-limited, rather than jumping on one frame.
 initialize();run('duelSession.state.players[0].x=400;duelSession.inFlight=false;duelSession.lastSend=performance.now();updateDuel(1/60);');
 assert(Math.abs(run('player.x')-500)<=225*.6/60+.001,'Idle correction is smooth and bounded');
-console.log('PASS: no backward input yanks, no resurrected confirmed/predicted bullets, independent opponent shots, round reset, bounded opponent interpolation, smooth idle corrections.');
+// Online projectiles must stop on a rendered tank instead of passing through it.
+initialize();run(`
+ enemies[0].x=600;enemies[0].y=400;duelSession.state.players[1].x=600;duelSession.state.players[1].y=400;
+ duelSession.remoteFrom={x:600,y:400};duelSession.remoteTo={x:600,y:400};
+ bullets=[{id:'1:0:1',shot:1,owner:player,x:570,y:400,vx:570,vy:0,life:2}];
+ updateDuel(.033);
+`);
+assert.equal(run('bullets.length'),0,'A rendered tank consumes the bullet immediately');
+assert.equal(run('enemies[0].displayHp'),85,'Immediate health-bar prediction');assert.equal(run('enemies[0].hp'),100,'Actual health remains server-owned');
+assert(run('particles.length')>0,'Immediate damage particles');
+const impactParticles=run('particles.length');
+run(`applyDuelState({...duelSession.state,version:2,players:duelSession.state.players.map((t,i)=>i===1?{...t,hp:85}:i===0?{...t,shots:1}:t),bullets:[],impacts:[{seq:1,id:'1:hit:1',bulletId:'1:0:1',shot:1,owner:0,target:1,hpDamage:15,shieldDamage:0}]});`);
+assert.equal(run('enemies[0].displayHp'),85,'Confirmed damage is not deducted twice');assert.equal(run('particles.length'),impactParticles,'Confirmed hit does not replay its particles');
+// Shields absorb speculative feedback before health, including incoming shots.
+initialize();run(`
+ player.shield=45;
+ bullets=[{id:'1:1:1',shot:1,owner:enemies[0],x:530,y:400,vx:-570,vy:0,life:2}];updateDuel(.033);
+`);assert.equal(run('bullets.length'),0,'Incoming bullets collide with player');assert.equal(run('player.displayShield'),30,'Immediate shield feedback');assert.equal(run('player.displayHp'),100);assert.equal(run('player.shield'),45,'Actual shield is server-owned');
+const shieldParticles=run('particles.length');
+run(`applyDuelState({...duelSession.state,version:2,players:duelSession.state.players.map((t,i)=>i===0?{...t,shield:30}:t),bullets:[],impacts:[{seq:1,id:'1:hit:1',bulletId:'1:1:1',shot:1,owner:1,target:0,hpDamage:0,shieldDamage:15}]});`);
+assert.equal(run('player.displayShield'),30);assert.equal(run('particles.length'),shieldParticles,'No double shield hit');
+run('applyDuelState({...duelSession.state,version:3});');assert.equal(run('particles.length'),shieldParticles,'Duplicate event ignored');assert.equal(run('duelSession.impactAck'),1,'Impact acknowledged');
+// Prediction is rolled back if the authoritative projectile misses.
+initialize();run(`
+ enemies[0].x=600;enemies[0].y=400;duelSession.state.players[1].x=600;
+ duelSession.remoteFrom={x:600,y:400};duelSession.remoteTo={x:600,y:400};
+ bullets=[{shot:1,predicted:true,createdAt:0,owner:player,x:570,y:400,vx:570,vy:0,life:2}];updateDuel(.033);
+`);assert.equal(run('enemies[0].displayHp'),85);
+run(`applyDuelState({...duelSession.state,version:2,players:duelSession.state.players.map((t,i)=>i===0?{...t,shots:1}:t),bullets:[],impacts:[]});`);
+assert.equal(run('enemies[0].displayHp'),100,'Server rejection restores health-bar preview');assert.equal(run('ended'),false,'Predicted damage never decides winner');
+console.log('PASS: stable projectiles, tank collisions, immediate damage/shield feedback, hit deduplication, authoritative confirmation/rejection, and no speculative deaths.');

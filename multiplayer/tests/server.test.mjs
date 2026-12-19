@@ -28,7 +28,7 @@ assert.deepEqual(cleanInput({x:100,y:-100,angle:NaN,fire:'yes'}),{x:1,y:-1,angle
 // Simulation damage, ammo, cover, buffs, stale controls, and disconnects.
 let s=newDuel([],'standard',now);s.players[1]=makeDuelTank('heavy',230,400);s.phase='active';s.startAt=now;s.lastSeen=[now,now];s.inputs[0]={fire:true,angle:0};s.inputs[1]={};
 for(let i=0;i<22;i++){now+=20;s.lastSeen=[now,now];advanceDuel(s,now);}
-assert(s.players[1].hp<180,'Player bullets damage opponent');assert(s.players[0].ammo<10);
+assert(s.players[1].hp<180,'Player bullets damage opponent');assert(s.impacts.length>0);assert.equal(s.impacts[0].target,1);assert.equal(s.impacts[0].hpDamage,15);assert.equal(s.impacts[0].bulletId,'1:0:1');assert(s.players[0].ammo<10);
 s.pickups=[{x:s.players[0].x,y:s.players[0].y,type:'shield',life:20}];now+=20;s.lastSeen=[now,now];advanceDuel(s,now);assert.equal(s.players[0].shield,45);
 s.players[0].infiniteAmmo=8;s.players[0].ammo=0;s.players[0].cooldown=0;now+=20;s.lastSeen=[now,now];advanceDuel(s,now);assert(s.bullets.some(b=>b.owner===0),'Infinite ammo shoots from zero');assert.equal(s.players[0].ammo,0);
 s.inputs[0]={x:1,angle:0};const pos=s.players[0].x;now+=1000;advanceDuel(s,now);assert(s.players[0].x-pos<=225*0.6+1,'Movement only catches up until controls expire');const stopped=s.players[0].x;now+=200;advanceDuel(s,now);assert.equal(s.players[0].x,stopped,'Expired controls stop movement');
@@ -47,6 +47,12 @@ now+=3100;await call('/sync',{code:tapHost.code,seq:1,input:{fire:false},firePre
 now+=50;const tap=await call('/sync',{code:tapHost.code,seq:2,input:{fire:false},firePress:1},tapHost.token);assert.equal(tap.players[0].shots,1,'Latched click fires');
 now+=50;const sameTap=await call('/sync',{code:tapHost.code,seq:3,input:{fire:false},firePress:1},tapHost.token);assert.equal(sameTap.players[0].shots,1,'Retry does not duplicate click');
 assert(tap.bullets.every(b=>typeof b.id==='string'&&Number.isInteger(b.shot)),'Stable shot identifiers');
+// Hit feedback is delivered until acknowledged, without repeating it afterward.
+const eventRow=sqlite.prepare('SELECT * FROM rooms WHERE code=?').get(host.code),eventState=JSON.parse(eventRow.state);
+eventState.impacts=[{seq:1,id:'1:hit:1',bulletId:'1:0:1',target:1,owner:0,shot:1,hpDamage:15,shieldDamage:0}];eventState.impactSeq=1;
+sqlite.prepare('UPDATE rooms SET state=? WHERE code=?').run(JSON.stringify(eventState),host.code);
+let feedback=await call('/sync',{code:host.code,seq:6,input:{},compact:true,round:1,impactAck:0},host.token);assert.equal(feedback.impacts.length,1);
+feedback=await call('/sync',{code:host.code,seq:7,input:{},compact:true,round:1,impactAck:1},host.token);assert.equal(feedback.impacts.length,0,'Acknowledged hits omitted');
 // Both players must explicitly request a rematch.
 const row=sqlite.prepare('SELECT * FROM rooms WHERE code=?').get(host.code);s=JSON.parse(row.state);s.phase='ended';s.reason='destroyed';s.winner=0;s.lastSeen=[now,now];sqlite.prepare('UPDATE rooms SET state=? WHERE code=?').run(JSON.stringify(s),host.code);
 let rematch=await call('/rematch',{code:host.code},host.token);assert.equal(rematch.phase,'ended');rematch=await call('/rematch',{code:host.code},guest.token);assert.equal(rematch.phase,'active');assert.equal(rematch.players[0].hp,100);assert.equal(rematch.countdown,3);

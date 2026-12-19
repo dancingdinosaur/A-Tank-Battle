@@ -89,7 +89,7 @@ async function pollDuel(session) {
   const started=performance.now(), input=duelControls();
   session.inFlight=true;session.lastSend=started;session.lastSentInput=input;session.lastSentFirePress=session.firePress;
   try {
-    const state=await duelRequest("/sync",{code:session.code,seq:++session.seq,input,firePress:session.firePress,compact:true},session.token);
+    const state=await duelRequest("/sync",{code:session.code,seq:++session.seq,input,firePress:session.firePress,compact:true,impactAck:session.impactAck||0,round:session.state.round||1},session.token);
     if(duelSession!==session)return;
     const sample=performance.now()-started;
     session.rtt=session.rtt*0.75+sample*0.25;
@@ -125,7 +125,7 @@ function applyDuelState(state) {
   const freshRound=!session.previous || (session.previous.round||1)!==(state.round||1);
   if(freshRound){
     player=duelTankView(mine,state.self);enemies=[duelTankView(theirs,1-state.self)];
-    bullets=[];session.retiredBullets=new Set();session.retiredShots=new Set();session.predictedShots=mine.shots||0;session.shotCooldown=mine.cooldown||0;session.visualFireQueued=false;
+    bullets=[];session.retiredBullets=new Set();session.retiredShots=new Set();session.pendingImpacts=new Map();session.seenImpacts=new Set();session.impactAck=0;session.predictedShots=mine.shots||0;session.shotCooldown=mine.cooldown||0;session.visualFireQueued=false;
   } else {
     const position={x:player.x,y:player.y,angle:player.angle,bodyAngle:player.bodyAngle};
     Object.assign(player,duelTankView(mine,state.self),position);
@@ -147,13 +147,35 @@ function applyDuelState(state) {
   });
   const pending=bullets.filter(b=>b.predicted && b.shot>confirmedShots && now-b.createdAt<Math.max(900,session.rtt*3));
   bullets=[...confirmed,...pending];
+  // Confirm each visual impact once. Acknowledged events are not resent next poll.
+  const affected=new Set();
+  for(const event of state.impacts||[]){
+    session.impactAck=Math.max(session.impactAck,event.seq||0);
+    if(session.seenImpacts.has(event.id))continue;
+    session.seenImpacts.add(event.id);affected.add(event.target);
+    const key=event.bulletId||`${state.round||1}:${event.owner}:${event.shot}`;
+    const predicted=session.pendingImpacts.get(key);
+    if(predicted)session.pendingImpacts.delete(key);
+    else showDuelImpact(event.target,event.shieldDamage>0);
+  }
+  // Reconcile predicted hits with confirmed misses, rather than leaving fake damage.
+  for(const [key,impact] of session.pendingImpacts){
+    const shooter=state.players[impact.owner];
+    const stillFlying=state.bullets.some(b=>(b.id||`${state.round||1}:${b.owner}:${b.shot}`)===key);
+    if(now>impact.expiresAt || ((shooter.shots||0)>=impact.shot && !stillFlying))session.pendingImpacts.delete(key);
+  }
   if(!freshRound){
     for(let i=0;i<2;i++){
       const old=session.previous.players[i],tank=state.players[i];
-      if(old && tank.hp<old.hp){burst(tank.x,tank.y,i===state.self?player.color:enemies[0].color);playSound(tank.hp===0?"explosion":"hit");}
+      if(old && !affected.has(i) && (tank.hp<old.hp||tank.shield<old.shield)){
+        // Compatibility with an older server response that has no impact events.
+        if(!Array.isArray(state.impacts))showDuelImpact(i,tank.shield<old.shield);
+      }
       if(old && (tank.shots||0)>(old.shots||0) && (i!==state.self || (tank.shots||0)>session.predictedShots))playSound("shoot");
     }
   }
+  if(session.seenImpacts.size>256)session.seenImpacts.delete(session.seenImpacts.values().next().value);
+  refreshDuelDamagePreview();
   session.predictedShots=Math.max(session.predictedShots,confirmedShots);
   session.previous=state;
   ended = state.phase === "ended";
@@ -170,6 +192,41 @@ function applyDuelState(state) {
     document.getElementById("play-again").disabled = false;
   }
   updateDuelHUD();
+}
+
+function showDuelImpact(targetIndex,shielded=false) {
+  const target=targetIndex===duelSession.self?player:enemies[0];
+  if(!target)return;
+  // Draw at the visible tank, not the newer server position ahead of its animation.
+  burst(target.x,target.y,shielded?"#80ddff":target.color);
+  target.damageFlashUntil=performance.now()+110;
+  playSound(target.hp<=0?"explosion":"hit");
+}
+
+function predictDuelImpact(bullet,targetIndex) {
+  const session=duelSession,owner=bullet.owner===player?session.self:1-session.self;
+  const key=bullet.id||`${session.state.round||1}:${owner}:${bullet.shot}`;
+  if(session.pendingImpacts.has(key))return;
+  const target=targetIndex===session.self?player:enemies[0];
+  session.pendingImpacts.set(key,{owner,shot:bullet.shot,target:targetIndex,expiresAt:performance.now()+Math.max(1500,session.rtt*5)});
+  showDuelImpact(targetIndex,(target.displayShield??target.shield)>0);
+  refreshDuelDamagePreview();
+}
+
+// This changes health-bar feedback only. HP, deaths, and the winner stay authoritative.
+function refreshDuelDamagePreview() {
+  const session=duelSession;
+  if(!session||!player||!enemies[0])return;
+  const views=[player,enemies[0]],indices=[session.self,1-session.self];
+  for(let i=0;i<2;i++){
+    const tank=views[i];let hp=tank.hp,shield=tank.shield;
+    for(const [key,impact] of session.pendingImpacts){
+      if(performance.now()>impact.expiresAt){session.pendingImpacts.delete(key);continue;}
+      if(impact.target!==indices[i])continue;
+      const absorbed=Math.min(shield,15);shield-=absorbed;hp=Math.max(0,hp-(15-absorbed));
+    }
+    tank.displayHp=hp;tank.displayShield=shield;
+  }
 }
 
 // Remember consumed projectiles until the round changes, so late packets cannot
@@ -248,6 +305,10 @@ function updateDuel(dt) {
         const x=bullet.x+bullet.vx*dt/steps,y=bullet.y+bullet.vy*dt/steps;
         if(!isOpen(x,y,4)){bullet.life=0;break;}
         bullet.x=x;bullet.y=y;
+        const target=bullet.owner===player?enemies[0]:player;
+        if(target.hp>0 && Math.hypot(x-target.x,y-target.y)<27){
+          bullet.life=0;predictDuelImpact(bullet,bullet.owner===player?1-session.self:session.self);break;
+        }
       }
     }
     for(const bullet of bullets)if(bullet.life<=0)retireDuelBullet(bullet);
@@ -257,6 +318,7 @@ function updateDuel(dt) {
   // Changed controls should not wait for the next fixed polling interval.
   const sent=session.lastSentInput;
   if(!session.inFlight && now-session.lastSend>=16 && (!sent||session.firePress!==session.lastSentFirePress||input.x!==sent.x||input.y!==sent.y||input.fire!==sent.fire||Math.abs(input.angle-sent.angle)>0.02))pollDuel(session);
+  refreshDuelDamagePreview();
   updateDuelHUD();
 }
 
@@ -270,8 +332,8 @@ function updateDuelHUD() {
   ui["match-summary"].textContent = performance.now()-session.lastReceived>2000 ? "Reconnecting…" : seconds>0 ? `STARTING IN ${Math.ceil(seconds)}` : "DUEL";
   const available=Math.max(0,player.ammo-Math.max(0,session.predictedShots-(session.state.players[session.self].shots||0)));
   ui.ammo.textContent=player.infiniteAmmo>0?"AMMO ∞":`AMMO ${available}`;
-  ui.effects.textContent = `SHIELD ${player.shield}`;
-  ui["player-hp"].textContent = `Player health: ${player.hp} HP`;
+  ui.effects.textContent = `SHIELD ${player.displayShield??player.shield}`;
+  ui["player-hp"].textContent = `Player health: ${player.displayHp??player.hp} HP`;
 }
 
 async function requestDuelRematch() {
