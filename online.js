@@ -125,7 +125,7 @@ function applyDuelState(state) {
   const freshRound=!session.previous || (session.previous.round||1)!==(state.round||1);
   if(freshRound){
     player=duelTankView(mine,state.self);enemies=[duelTankView(theirs,1-state.self)];
-    bullets=[];session.predictedShots=mine.shots||0;session.shotCooldown=mine.cooldown||0;session.visualFireQueued=false;
+    bullets=[];session.retiredBullets=new Set();session.retiredShots=new Set();session.predictedShots=mine.shots||0;session.shotCooldown=mine.cooldown||0;session.visualFireQueued=false;
   } else {
     const position={x:player.x,y:player.y,angle:player.angle,bodyAngle:player.bodyAngle};
     Object.assign(player,duelTankView(mine,state.self),position);
@@ -134,9 +134,16 @@ function applyDuelState(state) {
   }
   pickups=state.pickups;
   const now=performance.now(), confirmedShots=mine.shots||0;
-  const confirmed=state.bullets.map(b=>{
+  const interval=session.poseReceivedAt===undefined?session.rtt:now-session.poseReceivedAt;
+  session.snapshotInterval=Math.max(80,Math.min(500,(session.snapshotInterval||interval)*0.5+interval*0.5));
+  session.remoteFrom={x:enemies[0].x,y:enemies[0].y};session.remoteTo={x:theirs.x,y:theirs.y};
+  session.remoteStartedAt=now;session.remoteDuration=session.snapshotInterval;session.poseReceivedAt=now;
+  const confirmed=state.bullets.filter(b=>!session.retiredBullets.has(b.id) && !(b.owner===state.self && session.retiredShots.has(b.shot))).map(b=>{
     const previousBullet=bullets.find(old=>b.id && old.id===b.id || b.owner===state.self && old.predicted && old.shot===b.shot);
-    return {...b,x:previousBullet?.x??b.x,y:previousBullet?.y??b.y,owner:b.owner===state.self?player:enemies[0],predicted:false};
+    // Never reset a bullet's remaining lifetime when an older position arrives.
+    // A differently aimed confirmation must not bend an already visible projectile.
+    const sameDirection=previousBullet && Math.hypot(previousBullet.vx-b.vx,previousBullet.vy-b.vy)<60;
+    return {...b,x:sameDirection?previousBullet.x:b.x,y:sameDirection?previousBullet.y:b.y,life:Math.min(previousBullet?.life??b.life,b.life),owner:b.owner===state.self?player:enemies[0],predicted:false};
   });
   const pending=bullets.filter(b=>b.predicted && b.shot>confirmedShots && now-b.createdAt<Math.max(900,session.rtt*3));
   bullets=[...confirmed,...pending];
@@ -165,11 +172,30 @@ function applyDuelState(state) {
   updateDuelHUD();
 }
 
-// Swept movement keeps both prediction and corrections from jumping through cover.
-function moveDuelView(tank,dx,dy,preserveFacing=false) {
+// Remember consumed projectiles until the round changes, so late packets cannot
+// bring them back after they hit cover or run out of lifetime.
+function retireDuelBullet(bullet) {
+  const session=duelSession;
+  if(!session)return;
+  if(bullet.id)session.retiredBullets.add(bullet.id);
+  if(bullet.owner===player && Number.isInteger(bullet.shot))session.retiredShots.add(bullet.shot);
+  for(const entries of [session.retiredBullets,session.retiredShots]){
+    if(entries.size>512)entries.delete(entries.values().next().value);
+  }
+}
+
+// Local collision prediction uses authoritative opponent positions. Interpolated
+// enemy graphics must not push the local tank around or block their own animation.
+function moveDuelView(tank,dx,dy,preserveFacing=false,checkOther=true) {
   const angle=tank.bodyAngle,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/4));
-  for(let i=0;i<steps;i++)moveTank(tank,dx/steps,dy/steps);
-  if(preserveFacing)tank.bodyAngle=angle;
+  const other=tank===player?duelSession?.state.players[1-duelSession.self]:player;
+  const canMove=(x,y)=>isOpen(x,y) && (!checkOther || !other || other.hp<=0 || Math.hypot(x-other.x,y-other.y)>=46);
+  for(let i=0;i<steps;i++){
+    if(canMove(tank.x+dx/steps,tank.y))tank.x+=dx/steps;
+    if(canMove(tank.x,tank.y+dy/steps))tank.y+=dy/steps;
+  }
+  if(!preserveFacing && (dx||dy))tank.bodyAngle=Math.atan2(dy,dx);
+  else tank.bodyAngle=angle;
 }
 
 function updateDuel(dt) {
@@ -179,6 +205,7 @@ function updateDuel(dt) {
   const responsive=state.phase==="active" && !ended && duelCountdown()===0 && age<1 && !document.hidden;
   const stats=ENEMY_TYPES[player.type],speed=225*stats.speedScale;
   session.shotCooldown=Math.max(0,session.shotCooldown-dt);
+  const beforeMovement={x:player.x,y:player.y};
   if(responsive){
     // Predict our own movement at display rate instead of waiting for the server.
     const length=Math.hypot(input.x,input.y)||1;
@@ -195,14 +222,25 @@ function updateDuel(dt) {
   const authoritative=state.players[state.self],error=Math.hypot(authoritative.x-player.x,authoritative.y-player.y);
   const allowance=Math.max(20,speed*Math.min(0.7,session.rtt/1000+0.12));
   const idleAcknowledged=!input.x&&!input.y&&!session.inFlight&&state.ack===session.seq;
-  if(!responsive || error>allowance || idleAcknowledged){
+  if(age<1 && (!responsive || error>allowance || idleAcknowledged)){
     const correction=1-Math.exp(-9*dt);
-    moveDuelView(player,(authoritative.x-player.x)*correction,(authoritative.y-player.y)*correction,true);
+    let dx=(authoritative.x-player.x)*correction,dy=(authoritative.y-player.y)*correction;
+    // Limit corrections to a small part of this frame's actual movement. A delayed
+    // packet can no longer reverse held input, even when the tank meets a wall.
+    const moving=responsive && (input.x||input.y);
+    const budget=moving?Math.hypot(player.x-beforeMovement.x,player.y-beforeMovement.y)*0.2:speed*0.6*dt;
+    const distance=Math.hypot(dx,dy);
+    if(distance>budget && distance>0){dx*=budget/distance;dy*=budget/distance;}
+    moveDuelView(player,dx,dy,true);
   }
-  // Extrapolate only briefly between snapshots, then stop if the connection stalls.
-  const other=state.players[1-state.self],motion=state.motion?.[1-state.self]||{x:0,y:0};
-  const lead=responsive?Math.min(0.2,age+session.rtt/2000):0,alpha=1-Math.exp(-20*dt);
-  moveDuelView(enemies[0],(other.x+motion.x*lead-enemies[0].x)*alpha,(other.y+motion.y*lead-enemies[0].y)*alpha,true);
+  // Interpolate between real snapshots rather than repeatedly guessing past them
+  // and then pulling the opponent backward whenever a packet arrives.
+  if(session.remoteFrom && session.remoteTo){
+    const t=Math.max(0,Math.min(1,(now-session.remoteStartedAt)/session.remoteDuration));
+    const targetX=session.remoteFrom.x+(session.remoteTo.x-session.remoteFrom.x)*t;
+    const targetY=session.remoteFrom.y+(session.remoteTo.y-session.remoteFrom.y)*t;
+    moveDuelView(enemies[0],targetX-enemies[0].x,targetY-enemies[0].y,true,false);
+  }
   if(age<1 && !ended){
     for(const bullet of bullets){
       bullet.life-=dt;const steps=Math.max(1,Math.ceil(570*dt/4));
@@ -212,6 +250,7 @@ function updateDuel(dt) {
         bullet.x=x;bullet.y=y;
       }
     }
+    for(const bullet of bullets)if(bullet.life<=0)retireDuelBullet(bullet);
     bullets=bullets.filter(b=>b.life>0);
   }
   for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}particles=particles.filter(p=>p.life>0);
