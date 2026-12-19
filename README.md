@@ -32,7 +32,7 @@ Open [the published game](https://dancingdinosaur.github.io/A-Tank-Battle/) on t
 
 Each room has exactly two players. Players choose their own tank type. Duels use normal ammo, movement, damage, cover, and pickup rules; enemy AI and waves are disabled. The opponent appears in a red palette while your own tank appears blue. If a player leaves or loses their connection for about fifteen seconds, the round ends. Rooms expire after one hour. The room code is not an account login; anyone you give it to can occupy the second slot.
 
-`online.js` sends controls to the room server and smoothly renders its snapshots. The server owns positions, damage, ammo, and room membership; clients cannot set their own health or teleport by sending coordinates. Snapshots update through short HTTP polling requests, so responsiveness depends on each player's connection. Battle Waves and Target Practice never call this server.
+`online.js` predicts your own movement and shot visuals at display speed, then reconciles them with the room server. Short clicks are latched so they are not lost between updates, and opponents are briefly extrapolated between snapshots. The server owns positions, damage, ammo, and room membership; clients cannot set their own health or teleport by sending coordinates. Snapshots update through short HTTP polling requests. Input changes trigger an immediate request when none is in flight; unchanged maps are omitted from routine snapshots and browser preflight checks are cached. Network latency can still delay authoritative hit confirmation, but local controls do not wait for a round trip. Prediction stops if the connection stalls. Battle Waves and Target Practice never call this server.
 
 The room service is hosted with Sites at `https://tank-battle-arena-duel.browncondor1.chatgpt.site`. GitHub Pages continues hosting the game files. Browser CORS access is configured for `https://dancingdinosaur.github.io`; offline file copies still play the offline modes.
 
@@ -133,6 +133,6 @@ node multiplayer/tests/server.test.mjs
 node multiplayer/tests/client.test.mjs
 ```
 
-The server tests use Node's built-in SQLite module, without npm dependencies. The client tests run two isolated browser-like JavaScript contexts against the real server handlers and SQLite. These tests cover synchronization and state handling; they do not replace visual browser QA.
+The server tests use Node's built-in SQLite module, without npm dependencies. The client tests run two isolated browser-like JavaScript contexts against the real server handlers and SQLite. These tests cover synchronization, prediction under 400 ms of simulated delay, collision boundaries, short-click delivery, and state handling; they do not replace visual browser QA.
 
 To package the Worker, run `node build.mjs` from `multiplayer/`. Deployment uses the Sites source workflow and the tracked `.openai/hosting.json`; D1 migrations are applied during publication. Updating GitHub Pages alone does not deploy server changes.

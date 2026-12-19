@@ -864,7 +864,9 @@ canvas.addEventListener("mousedown", event => {
     updateMouse(event); mouse.down = true; lastPaintedCell = ""; paintMap(); return;
   }
   if (ended) return;
-  updateMouse(event); mouse.down = true; canvas.focus({ preventScroll: true });
+  updateMouse(event); mouse.down = true;
+  if(mode==="duel")noteDuelFire();
+  canvas.focus({ preventScroll: true });
 });
 window.addEventListener("mouseup", () => { mouse.down = false; });
 canvas.addEventListener("mouseleave", () => { mouse.down = false; });
@@ -878,7 +880,8 @@ window.addEventListener("keydown", event => {
   }
   if (document.activeElement !== canvas) return;
   if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight", "Space"].includes(event.code)) {
-    event.preventDefault(); if (!ended) keys.add(event.code);
+    event.preventDefault();
+    if(!ended){keys.add(event.code);if(mode==="duel"&&event.code==="Space"&&!event.repeat)noteDuelFire();}
   }
 });
 window.addEventListener("keyup", event => keys.delete(event.code));

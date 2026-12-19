@@ -33,6 +33,28 @@ assert(host.run('duelSession.state.players[duelSession.self].x')>135,'Server app
 assert(guest.run('duelSession.state.players[1-duelSession.self].x')>135,'Opponent sees movement');
 // Ignore late snapshots rather than roll a client back to an earlier revision.
 const version=host.run('duelSession.version');host.run('applyDuelState({...duelSession.state,version:0,phase:"ended"})');assert.equal(host.run('duelSession.version'),version);assert.equal(host.run('ended'),false);
+// Simulate a 400ms round trip with no response available: controls still move now.
+host.run(`
+  duelSession.inFlight=true;duelSession.rtt=400;duelSession.lastReceived=performance.now();
+  duelSession.state.countdown=0;duelSession.state.phase='active';ended=false;
+  player.x=500;player.y=400;enemies[0].x=1000;enemies[0].y=400;
+  duelSession.state.players[duelSession.self].x=500;duelSession.state.players[duelSession.self].y=400;
+  duelSession.state.players[duelSession.self].ammo=10;
+  duelSession.state.players[duelSession.self].shots=0;duelSession.predictedShots=0;duelSession.shotCooldown=0;
+  walls=[];keys.clear();keys.add('KeyD');updateDuel(1/60);
+`);
+assert(Math.abs(host.run('player.x')-(500+146.25/60))<.01,'Immediate movement without server reply');
+assert.equal(host.run('duelSession.state.players[duelSession.self].x'),500,'Prediction never changes authoritative snapshot');
+host.run('keys.clear();noteDuelFire();updateDuel(1/60);');
+assert(host.run('bullets.some(b=>b.predicted)'), 'Short tap creates immediate shot visual');
+assert.equal(host.run('duelSession.predictedShots'),1);assert(host.elements.ammo.textContent.includes('9'),'Pending shot reserves ammo visually');
+host.run('updateDuel(1/60);');assert.equal(host.run('duelSession.predictedShots'),1,'Cooldown prevents duplicate prediction');
+// Prediction cannot move through walls or start during the countdown.
+host.run('bullets=[];player.x=270;player.y=400;walls=[{x:300,y:320,w:80,h:160}];keys.add("KeyD");for(let i=0;i<40;i++)updateDuel(1/60);');
+assert(host.run('player.x')<=277.001,'Predicted tank respects cover');
+host.run('player.x=200;walls=[];duelSession.state.countdown=3;duelSession.state.players[duelSession.self].x=200;updateDuel(1/60);');assert.equal(host.run('player.x'),200,'No movement before countdown');
+// Extrapolation stops after a prolonged network stall.
+host.run('duelSession.state.countdown=0;player.x=200;');now+=1500;host.run('updateDuel(1/60);');assert.equal(host.run('player.x'),200,'No continued prediction while disconnected');
 host.run('goBack();');await settle();assert.equal(host.run('duelSession'),null);assert.equal(host.run('currentScreen'),'tanks');
 await guest.run('pollDuel(duelSession)');assert.equal(guest.run('ended'),true);assert.equal(guest.run('duelSession.state.reason'),'left');assert.equal(guest.elements['play-again'].disabled,true);
 guest.run('goBack();showHome();setMode("practice");selectMap("open");startGame();update(.02);draw();');assert.equal(guest.run('targets.length'),5);assert.equal(guest.elements['score-label'].textContent,'SCORE');assert.equal(guest.elements['play-again'].disabled,false);

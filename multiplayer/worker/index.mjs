@@ -1,7 +1,14 @@
 import { DUEL_TYPES, checkDuelMap, newDuel, makeDuelTank, advanceDuel, cleanInput } from './simulation.mjs';
-const CORS={'Access-Control-Allow-Origin':'https://dancingdinosaur.github.io','Access-Control-Allow-Headers':'Content-Type, X-Room-Token','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store'};
+const CORS={'Access-Control-Allow-Origin':'https://dancingdinosaur.github.io','Access-Control-Allow-Headers':'Content-Type, X-Room-Token','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store','Access-Control-Max-Age':'86400'};
 function reply(data,status=200){return Response.json(data,{status,headers:CORS});}
-function snapshot(s,index,now){return {phase:s.phase,players:s.players,walls:s.walls,bullets:s.bullets,pickups:s.pickups,winner:s.winner,reason:s.reason,self:index,countdown:Math.max(0,(s.startAt-now)/1000),serverTime:now};}
+function snapshot(s,index,now,compact=false){
+ const motion=s.players.map((tank,i)=>{
+  if(!tank||s.phase!=='active'||now<s.startAt||now-s.lastSeen[i]>=600)return {x:0,y:0};
+  const input=s.inputs[i],length=Math.hypot(input.x||0,input.y||0)||1,speed=DUEL_TYPES[tank.type].speed;
+  return {x:(input.x||0)/length*speed,y:(input.y||0)/length*speed};
+ });
+ return {phase:s.phase,round:s.round||1,players:s.players,...(compact?{}:{walls:s.walls}),motion,ack:s.seq[index],bullets:s.bullets,pickups:s.pickups,winner:s.winner,reason:s.reason,self:index,countdown:Math.max(0,(s.startAt-now)/1000),serverTime:now};
+}
 export default {async fetch(request,env){
  if(request.method==='OPTIONS')return new Response(null,{headers:CORS});
  const path=new URL(request.url).pathname;
@@ -45,16 +52,23 @@ export default {async fetch(request,env){
      s.rematch=s.rematch||[false,false];s.rematch[index]=true;
      if(s.rematch.every(Boolean)){
       const next=newDuel(s.walls,s.players[0].type,now);next.players[1]=makeDuelTank(s.players[1].type,next.spawn.x,next.spawn.y);
-      next.phase='active';next.startAt=now+3000;next.lastSeen=[...s.lastSeen];next.rematch=[false,false];Object.assign(s,next);
+      next.phase='active';next.round=(s.round||1)+1;next.startAt=now+3000;next.lastSeen=[...s.lastSeen];next.rematch=[false,false];Object.assign(s,next);
      }
     }else{
      const seq=body.seq;
-     if(Number.isSafeInteger(seq)&&seq>s.seq[index]){s.inputs[index]=cleanInput(body.input);s.seq[index]=seq;}
+     if(Number.isSafeInteger(seq)&&seq>s.seq[index]){
+      s.inputs[index]=cleanInput(body.input);s.seq[index]=seq;
+      s.firePress ||= [0,0];s.queuedFire ||= [false,false];
+      if(Number.isSafeInteger(body.firePress)&&body.firePress>s.firePress[index]){
+       s.firePress[index]=body.firePress;
+       if(now>=s.startAt)s.queuedFire[index]=true;
+      }
+     }
     }
     s.lastSeen[index]=now;
    }
    const result=await env.DB.prepare('UPDATE rooms SET state = ?, guest_token = ?, version = version + 1 WHERE code = ? AND version = ?').bind(JSON.stringify(s),guestToken,body.code,row.version).run();
-   if(result.meta.changes)return reply({code:body.code,version:row.version+1,...(path==='/join'?{token:guestToken}:{}),...snapshot(s,index,now)});
+   if(result.meta.changes)return reply({code:body.code,version:row.version+1,...(path==='/join'?{token:guestToken}:{}),...snapshot(s,index,now,path==='/sync'&&body.compact===true)});
   }
   return reply({error:'Room is busy. Retrying…'},503);
  }catch(error){console.error('Duel request failed:',error?.message);return reply({error:'The room server could not complete this request.'},500);}

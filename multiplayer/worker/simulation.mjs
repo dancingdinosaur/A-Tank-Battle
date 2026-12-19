@@ -26,13 +26,13 @@ function reachableSpots(walls) {
 }
 export function makeDuelTank(type, x, y) {
   const stats=DUEL_TYPES[type];
-  return {type,x,y,hp:stats.hp,maxHp:stats.hp,shield:0,infiniteAmmo:0,angle:0,bodyAngle:0,ammo:10,ammoTimer:0,cooldown:0};
+  return {type,x,y,hp:stats.hp,maxHp:stats.hp,shield:0,infiniteAmmo:0,angle:0,bodyAngle:0,ammo:10,ammoTimer:0,cooldown:0,shots:0};
 }
 export function newDuel(walls, type, now) {
   const spots=reachableSpots(walls).filter(p=>Math.hypot(p.x-135,p.y-400)>=600);
   if(!spots.length)throw new Error('Map needs more space for two starting tanks.');
   const spawn=spots[Math.floor(Math.random()*spots.length)];
-  return {phase:'waiting',walls,players:[makeDuelTank(type,135,400),null],spawn,bullets:[],pickups:[],pickupTimer:18,lastTick:now,startAt:0,winner:null,reason:'',lastSeen:[now,0],inputs:[{},{}],seq:[-1,-1],expires:now+3600000};
+  return {phase:'waiting',round:1,firePress:[0,0],queuedFire:[false,false],walls,players:[makeDuelTank(type,135,400),null],spawn,bullets:[],pickups:[],pickupTimer:18,lastTick:now,startAt:0,winner:null,reason:'',lastSeen:[now,0],inputs:[{},{}],seq:[-1,-1],expires:now+3600000};
 }
 function stepDuel(s,dt,now){
   for(let i=0;i<2;i++){
@@ -45,9 +45,12 @@ function stepDuel(s,dt,now){
     if(can(tank.x,tank.y+y/len*speed*dt))tank.y+=y/len*speed*dt;
     if(x||y)tank.bodyAngle=Math.atan2(y,x);
     if(Number.isFinite(input.angle))tank.angle=input.angle;
-    if(input.fire&&tank.cooldown<=0&&(tank.ammo>0||tank.infiniteAmmo>0)){
+    const tapped=s.queuedFire?.[i]===true;
+    if(s.queuedFire)s.queuedFire[i]=false;
+    if((input.fire||tapped)&&tank.cooldown<=0&&(tank.ammo>0||tank.infiniteAmmo>0)){
       if(tank.infiniteAmmo<=0)tank.ammo--;
-      s.bullets.push({x:tank.x,y:tank.y,vx:Math.cos(tank.angle)*570,vy:Math.sin(tank.angle)*570,owner:i,life:3});
+      tank.shots=(tank.shots||0)+1;
+      s.bullets.push({id:`${s.round||1}:${i}:${tank.shots}`,shot:tank.shots,x:tank.x,y:tank.y,vx:Math.cos(tank.angle)*570,vy:Math.sin(tank.angle)*570,owner:i,life:3});
       tank.cooldown=DUEL_TYPES[tank.type].delay;
     }
   }
@@ -88,8 +91,13 @@ function stepDuel(s,dt,now){
 export function advanceDuel(s,now){
   if(s.phase!=='active'){s.lastTick=now;return;}
   for(let i=0;i<2;i++)if(now-s.lastSeen[i]>15000){s.phase='ended';s.winner=now-s.lastSeen[1-i]>15000?null:1-i;s.reason='disconnected';return;}
-  let remaining=Math.min(0.25,Math.max(0,(now-Math.max(s.lastTick,s.startAt))/1000));
-  while(remaining>0&&s.phase==='active'){const dt=Math.min(1/60,remaining);stepDuel(s,dt,now);remaining-=dt;}
+  // Catch up ordinary high-latency polls instead of silently losing simulation time.
+  let remaining=Math.min(1,Math.max(0,(now-Math.max(s.lastTick,s.startAt))/1000));
+  let simulatedAt=now-remaining*1000;
+  while(remaining>0&&s.phase==='active'){
+    const dt=Math.min(1/60,remaining);simulatedAt+=dt*1000;
+    stepDuel(s,dt,simulatedAt);remaining-=dt;
+  }
   s.lastTick=now;
 }
 export function cleanInput(input){
