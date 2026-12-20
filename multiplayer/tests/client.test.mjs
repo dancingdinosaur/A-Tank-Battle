@@ -33,9 +33,25 @@ assert(host.run('duelSession.state.players[duelSession.self].x')>135,'Server app
 assert(guest.run('duelSession.state.players[1-duelSession.self].x')>135,'Opponent sees movement');
 // Ignore late snapshots rather than roll a client back to an earlier revision.
 const version=host.run('duelSession.version');host.run('applyDuelState({...duelSession.state,version:0,phase:"ended"})');assert.equal(host.run('duelSession.version'),version);assert.equal(host.run('ended'),false);
+// A changed control must bypass a blocked regular poll, with only one priority request.
+host.run('duelSession.inFlight=true;duelSession.inputInFlight=false;duelSession.lastInputSend=performance.now()-100;keys.clear();keys.add("KeyW");');
+const beforePriority=requests;host.run('updateDuel(1/60);');assert.equal(requests,beforePriority+1,'Input starts without waiting for older poll');
+host.run('for(let i=0;i<10;i++)updateDuel(1/60);');assert.equal(requests,beforePriority+1,'Priority lane stays bounded');
+await settle();assert.equal(host.run('duelSession.inFlight'),true,'Priority response does not clear another request flag');assert.equal(host.run('duelSession.inputInFlight'),false);
+const latest=JSON.parse(db.prepare('SELECT state FROM rooms WHERE code=?').get(code).state);assert.equal(latest.inputs[0].y,-1,'Priority movement reaches server');
+assert(host.run('duelSession.remoteDuration')<=80,'Remote animation no longer adds a full round-trip delay');
+// Touching a pickup requests confirmation immediately, without speculating its effects.
+host.run('keys.clear();duelSession.lastSentInput=duelControls();duelSession.lastSentFirePress=duelSession.firePress;duelSession.lastInputSend=performance.now()-100;duelSession.lastPickupWake=performance.now()-1000;pickups=[{id:"touch-test",x:player.x,y:player.y,type:"shield",life:20}];');
+const beforePickup=requests;host.run('updateDuel(1/60);');assert.equal(requests,beforePickup+1,'Pickup contact bypasses pending regular poll');assert.equal(host.run('pickups[0].pendingCollection'),true);assert.equal(host.run('player.shield'),0,'No unconfirmed shield is granted');await settle();
+// A real server pickup updates effects and notification once, and is acknowledged.
+let roomState=JSON.parse(db.prepare('SELECT state FROM rooms WHERE code=?').get(code).state);
+roomState.inputs=[{},{}];roomState.pickups=[{id:'pickup-test',x:roomState.players[0].x,y:roomState.players[0].y,type:'shield',life:20}];
+db.prepare('UPDATE rooms SET state=? WHERE code=?').run(JSON.stringify(roomState),code);
+now+=20;host.run('duelSession.inFlight=false;');await host.run('pollDuel(duelSession)');assert.equal(host.run('player.shield'),45,'Confirmed shield applies');assert(host.elements['match-summary'].textContent.includes('YOU COLLECTED SHIELD'));
+const pickupParticles=host.run('particles.length');await host.run('pollDuel(duelSession)');assert.equal(host.run('particles.length'),pickupParticles,'Pickup effect not duplicated');assert.equal(host.run('duelSession.state.collections.length'),0,'Acknowledged pickups omitted');
 // Simulate a 400ms round trip with no response available: controls still move now.
 host.run(`
-  duelSession.inFlight=true;duelSession.rtt=400;duelSession.lastReceived=performance.now();
+  duelSession.inFlight=true;duelSession.inputInFlight=true;duelSession.rtt=400;duelSession.lastReceived=performance.now();
   duelSession.state.countdown=0;duelSession.state.phase='active';ended=false;
   player.x=500;player.y=400;enemies[0].x=1000;enemies[0].y=400;
   duelSession.state.players[duelSession.self].x=500;duelSession.state.players[duelSession.self].y=400;

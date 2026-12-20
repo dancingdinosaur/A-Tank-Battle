@@ -814,7 +814,7 @@ function draw() {
   if (editing) { drawMapEditor(); return; }
   for (const pickup of pickups) {
     const type = PICKUP_TYPES[pickup.type];
-    ctx.globalAlpha = pickup.life < 4 ? 0.5 + Math.sin(pickup.life * 12) * 0.3 : 1;
+    ctx.globalAlpha = pickup.pendingCollection ? 0.55 : pickup.life < 4 ? 0.5 + Math.sin(pickup.life * 12) * 0.3 : 1;
     ctx.fillStyle = "#0a131b"; ctx.fillRect(pickup.x - 18, pickup.y - 18, 36, 36);
     ctx.strokeStyle = type.color; ctx.lineWidth = 2; ctx.strokeRect(pickup.x - 18, pickup.y - 18, 36, 36);
     ctx.fillStyle = type.color; ctx.font = "bold 26px Courier New"; ctx.textAlign = "center";

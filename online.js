@@ -55,7 +55,7 @@ async function connectDuel() {
     if (attempt !== duelAttempt || currentScreen !== "tanks") {
       duelRequest("/leave", { code: state.code }, state.token).catch(() => {}); return;
     }
-    duelSession = { code: state.code, token: state.token, self: state.self, seq: 0, state, timer: null, lastReceived: performance.now(), failures: 0, previous: null, version: -1, rtt: 300, inFlight: false, lastSend: 0, lastSentInput: null, lastSentFirePress: -1, firePress: 0, visualFireQueued: false, predictedShots: 0, shotCooldown: 0, rematchRequested: false };
+    duelSession = { code: state.code, token: state.token, self: state.self, seq: 0, state, timer: null, lastReceived: performance.now(), failures: 0, previous: null, version: -1, rtt: 300, inFlight: false, inputInFlight: false, lastInputSend: 0, lastPickupWake: -1000, lastSend: 0, lastSentInput: null, lastSentFirePress: -1, firePress: 0, visualFireQueued: false, predictedShots: 0, shotCooldown: 0, rematchRequested: false };
     particles = []; score = 0; pickups = []; bullets = []; enemies = []; ended = false;
     ui["game-over"].hidden = true;
     navigateTo("rooms"); applyDuelState(state); pollDuel(duelSession);
@@ -82,27 +82,37 @@ function duelCountdown() {
   return duelSession ? Math.max(0,duelSession.state.countdown-(performance.now()-duelSession.lastReceived)/1000) : 0;
 }
 
-// One request at a time. Input changes wake the next poll immediately after a reply.
-async function pollDuel(session) {
-  if (duelSession !== session || session.inFlight) return;
-  clearTimeout(session.timer);
+// A bounded priority lane sends changed controls while a regular poll is waiting.
+// Sequence numbers on the server stop a late, older request from reverting inputs.
+async function pollDuel(session, priority=false) {
+  const flightKey=priority?"inputInFlight":"inFlight";
+  if(duelSession!==session || session[flightKey])return;
+  if(!priority)clearTimeout(session.timer);
   const started=performance.now(), input=duelControls();
-  session.inFlight=true;session.lastSend=started;session.lastSentInput=input;session.lastSentFirePress=session.firePress;
+  session[flightKey]=true;session.lastSend=started;session.lastSentInput=input;session.lastSentFirePress=session.firePress;
+  if(priority)session.lastInputSend=started;
+  const seq=++session.seq;
   try {
-    const state=await duelRequest("/sync",{code:session.code,seq:++session.seq,input,firePress:session.firePress,compact:true,impactAck:session.impactAck||0,round:session.state.round||1},session.token);
+    const state=await duelRequest("/sync",{code:session.code,seq,input,firePress:session.firePress,compact:true,impactAck:session.impactAck||0,collectionAck:session.collectionAck||0,round:session.state.round||1},session.token);
     if(duelSession!==session)return;
     const sample=performance.now()-started;
     session.rtt=session.rtt*0.75+sample*0.25;
-    session.lastReceived=performance.now();session.failures=0;session.inFlight=false;
-    applyDuelState(state);
+    session[flightKey]=false;
+    if(!Number.isInteger(state.version)||state.version>session.version){
+      session.lastReceived=performance.now();session.failures=0;applyDuelState(state);
+    }
   } catch(error) {
     if(duelSession!==session)return;
-    session.inFlight=false;session.failures++;
+    session[flightKey]=false;session.failures++;
+    if(seq===session.seq)session.lastSentInput=null;
     const terminal=[403,404,410].includes(error.status)||performance.now()-session.lastReceived>15000;
     const status=terminal?"Connection lost. Use Back to leave and create or join a new room.":"Connection interrupted. Reconnecting…";
-    document.getElementById("lobby-status").textContent=status;ui["match-summary"].textContent=status;clearInput();
+    if(terminal||performance.now()-session.lastReceived>2000){
+      document.getElementById("lobby-status").textContent=status;ui["match-summary"].textContent=status;clearInput();
+    }
     if(terminal){ended=true;ui.result.textContent="CONNECTION LOST";ui["result-detail"].textContent=status;ui["game-over"].hidden=false;document.getElementById("play-again").disabled=true;return;}
   }
+  if(priority)return;
   const interval=session.state.phase==="waiting"?400:session.state.phase==="ended"?250:50;
   session.timer=setTimeout(()=>pollDuel(session),session.failures?600:Math.max(0,interval-(performance.now()-started)));
 }
@@ -125,19 +135,19 @@ function applyDuelState(state) {
   const freshRound=!session.previous || (session.previous.round||1)!==(state.round||1);
   if(freshRound){
     player=duelTankView(mine,state.self);enemies=[duelTankView(theirs,1-state.self)];
-    bullets=[];session.retiredBullets=new Set();session.retiredShots=new Set();session.pendingImpacts=new Map();session.seenImpacts=new Set();session.impactAck=0;session.predictedShots=mine.shots||0;session.shotCooldown=mine.cooldown||0;session.visualFireQueued=false;
+    bullets=[];session.retiredBullets=new Set();session.retiredShots=new Set();session.pendingImpacts=new Map();session.seenImpacts=new Set();session.impactAck=0;session.collectionAck=0;session.seenCollections=new Set();session.pickupNotice=null;session.predictedShots=mine.shots||0;session.shotCooldown=mine.cooldown||0;session.visualFireQueued=false;
   } else {
     const position={x:player.x,y:player.y,angle:player.angle,bodyAngle:player.bodyAngle};
     Object.assign(player,duelTankView(mine,state.self),position);
     const otherPosition={x:enemies[0].x,y:enemies[0].y};
     Object.assign(enemies[0],duelTankView(theirs,1-state.self),otherPosition);
   }
-  pickups=state.pickups;
+  pickups=state.pickups.map(pickup=>({...pickup}));
   const now=performance.now(), confirmedShots=mine.shots||0;
   const interval=session.poseReceivedAt===undefined?session.rtt:now-session.poseReceivedAt;
   session.snapshotInterval=Math.max(80,Math.min(500,(session.snapshotInterval||interval)*0.5+interval*0.5));
   session.remoteFrom={x:enemies[0].x,y:enemies[0].y};session.remoteTo={x:theirs.x,y:theirs.y};
-  session.remoteStartedAt=now;session.remoteDuration=session.snapshotInterval;session.poseReceivedAt=now;
+  session.remoteStartedAt=now;session.remoteDuration=Math.max(40,Math.min(80,session.snapshotInterval*0.25));session.poseReceivedAt=now;
   const confirmed=state.bullets.filter(b=>!session.retiredBullets.has(b.id) && !(b.owner===state.self && session.retiredShots.has(b.shot))).map(b=>{
     const previousBullet=bullets.find(old=>b.id && old.id===b.id || b.owner===state.self && old.predicted && old.shot===b.shot);
     // Never reset a bullet's remaining lifetime when an older position arrives.
@@ -147,6 +157,15 @@ function applyDuelState(state) {
   });
   const pending=bullets.filter(b=>b.predicted && b.shot>confirmedShots && now-b.createdAt<Math.max(900,session.rtt*3));
   bullets=[...confirmed,...pending];
+  for(const event of state.collections||[]){
+    session.collectionAck=Math.max(session.collectionAck,event.seq||0);
+    if(session.seenCollections.has(event.id))continue;
+    session.seenCollections.add(event.id);
+    const target=event.player===state.self?player:enemies[0];
+    burst(target.x,target.y,PICKUP_TYPES[event.type].color,18);playSound("pickup");
+    session.pickupNotice={text:`${event.player===state.self?"YOU":"OPPONENT"} COLLECTED ${event.type==="infiniteAmmo"?"INFINITE AMMO":event.type.toUpperCase()}`,until:now+1800};
+  }
+  if(session.seenCollections.size>128)session.seenCollections.delete(session.seenCollections.values().next().value);
   // Confirm each visual impact once. Acknowledged events are not resent next poll.
   const affected=new Set();
   for(const event of state.impacts||[]){
@@ -309,9 +328,19 @@ function updateDuel(dt) {
     bullets=bullets.filter(b=>b.life>0);
   }
   for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt;}particles=particles.filter(p=>p.life>0);
-  // Changed controls should not wait for the next fixed polling interval.
+  // Touch feedback is immediate, but pickup effects/health remain server-owned.
+  let touchingPickup=false;
+  if(responsive)for(const pickup of pickups){
+    pickup.pendingCollection=Math.hypot(player.x-pickup.x,player.y-pickup.y)<41;
+    touchingPickup ||= pickup.pendingCollection;
+  }
   const sent=session.lastSentInput;
-  if(!session.inFlight && now-session.lastSend>=16 && (!sent||session.firePress!==session.lastSentFirePress||input.x!==sent.x||input.y!==sent.y||input.fire!==sent.fire||Math.abs(input.angle-sent.angle)>0.02))pollDuel(session);
+  const changed=!sent||session.firePress!==session.lastSentFirePress||input.x!==sent.x||input.y!==sent.y||input.fire!==sent.fire||Math.abs(input.angle-sent.angle)>0.02;
+  const pickupWake=touchingPickup && now-(session.lastPickupWake??-1000)>=250;
+  if(!session.inputInFlight && now-(session.lastInputSend||0)>=35 && (changed||pickupWake)){
+    if(pickupWake)session.lastPickupWake=now;
+    pollDuel(session,true);
+  }
   expireDuelImpactFeedback();
   updateDuelHUD();
 }
@@ -323,7 +352,7 @@ function updateDuelHUD() {
   document.getElementById("wave-label").textContent = "MODE";
   document.getElementById("score-label").textContent = "ROOM";
   ui.wave.textContent = "1V1"; ui.score.textContent = session.code;
-  ui["match-summary"].textContent = performance.now()-session.lastReceived>2000 ? "Reconnecting…" : seconds>0 ? `STARTING IN ${Math.ceil(seconds)}` : "DUEL";
+  ui["match-summary"].textContent = performance.now()-session.lastReceived>2000 ? "Reconnecting…" : seconds>0 ? `STARTING IN ${Math.ceil(seconds)}` : session.pickupNotice && performance.now()<session.pickupNotice.until ? session.pickupNotice.text : "DUEL";
   const available=Math.max(0,player.ammo-Math.max(0,session.predictedShots-(session.state.players[session.self].shots||0)));
   ui.ammo.textContent=player.infiniteAmmo>0?"AMMO ∞":`AMMO ${available}`;
   ui.effects.textContent = `SHIELD ${player.shield}`;

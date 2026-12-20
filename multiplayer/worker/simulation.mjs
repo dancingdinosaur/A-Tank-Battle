@@ -32,7 +32,7 @@ export function newDuel(walls, type, now) {
   const spots=reachableSpots(walls).filter(p=>Math.hypot(p.x-135,p.y-400)>=600);
   if(!spots.length)throw new Error('Map needs more space for two starting tanks.');
   const spawn=spots[Math.floor(Math.random()*spots.length)];
-  return {phase:'waiting',round:1,impactSeq:0,impacts:[],firePress:[0,0],queuedFire:[false,false],walls,players:[makeDuelTank(type,135,400),null],spawn,bullets:[],pickups:[],pickupTimer:18,lastTick:now,startAt:0,winner:null,reason:'',lastSeen:[now,0],inputs:[{},{}],seq:[-1,-1],expires:now+3600000};
+  return {phase:'waiting',round:1,impactSeq:0,impacts:[],collectionSeq:0,collections:[],pickupSeq:0,firePress:[0,0],queuedFire:[false,false],walls,players:[makeDuelTank(type,135,400),null],spawn,bullets:[],pickups:[],pickupTimer:18,lastTick:now,startAt:0,winner:null,reason:'',lastSeen:[now,0],inputs:[{},{}],seq:[-1,-1],expires:now+3600000};
 }
 function stepDuel(s,dt,now){
   for(let i=0;i<2;i++){
@@ -76,7 +76,7 @@ function stepDuel(s,dt,now){
     s.pickupTimer=18;
     if(s.pickups.length<3){
       const spots=reachableSpots(s.walls).filter(p=>s.players.every(t=>Math.hypot(t.x-p.x,t.y-p.y)>80)&&s.pickups.every(t=>Math.hypot(t.x-p.x,t.y-p.y)>80));
-      if(spots.length)s.pickups.push({...spots[Math.floor(Math.random()*spots.length)],type:['health','shield','infiniteAmmo'][Math.floor(Math.random()*3)],life:20});
+      if(spots.length){s.pickupSeq=(s.pickupSeq||0)+1;s.pickups.push({id:`${s.round||1}:pickup:${s.pickupSeq}`,...spots[Math.floor(Math.random()*spots.length)],type:['health','shield','infiniteAmmo'][Math.floor(Math.random()*3)],life:20});}
     }
   }
   for(const pickup of s.pickups){
@@ -87,6 +87,9 @@ function stepDuel(s,dt,now){
       if(pickup.type==='health')tank.hp=Math.min(tank.maxHp,tank.hp+30);
       if(pickup.type==='shield')tank.shield=45;
       if(pickup.type==='infiniteAmmo')tank.infiniteAmmo=8;
+      s.collectionSeq=(s.collectionSeq||0)+1;s.collections ||= [];
+      s.collections.push({seq:s.collectionSeq,id:`${s.round||1}:collection:${s.collectionSeq}`,pickupId:pickup.id||`${pickup.type}:${pickup.x}:${pickup.y}`,player:tanks[0].index,type:pickup.type});
+      if(s.collections.length>32)s.collections.shift();
       pickup.life=0;
     }
   }

@@ -14,7 +14,7 @@ function initialize(){clock=0;run(`{
  const mine={...makePlayer('standard'),x:500,y:400,ammo:10,shots:0,cooldown:0};
  const rival={...makeEnemy('standard',1000,400,1),ammo:10,shots:0};
  const initial={phase:'active',round:1,self:0,version:1,ack:1,countdown:0,players:[mine,rival],walls:[],motion:[{x:225,y:0},{x:0,y:0}],bullets:[],pickups:[]};
- duelSession={code:'TEST23',token:'test',self:0,seq:1,state:initial,version:-1,lastReceived:0,rtt:100,inFlight:true,previous:null,predictedShots:0,shotCooldown:0,visualFireQueued:false};
+ duelSession={code:'TEST23',token:'test',self:0,seq:1,state:initial,version:-1,lastReceived:0,rtt:100,inFlight:true,inputInFlight:true,previous:null,predictedShots:0,shotCooldown:0,visualFireQueued:false};
  ended=false;particles=[];bullets=[];enemies=[];keys.clear();mouse.down=false;applyDuelState(initial);
 }`);}
 initialize();
