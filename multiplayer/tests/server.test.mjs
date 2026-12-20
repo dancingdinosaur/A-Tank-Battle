@@ -53,6 +53,11 @@ eventState.impacts=[{seq:1,id:'1:hit:1',bulletId:'1:0:1',target:1,owner:0,shot:1
 sqlite.prepare('UPDATE rooms SET state=? WHERE code=?').run(JSON.stringify(eventState),host.code);
 let feedback=await call('/sync',{code:host.code,seq:6,input:{},compact:true,round:1,impactAck:0},host.token);assert.equal(feedback.impacts.length,1);
 feedback=await call('/sync',{code:host.code,seq:7,input:{},compact:true,round:1,impactAck:1},host.token);assert.equal(feedback.impacts.length,0,'Acknowledged hits omitted');
+// Neither player regenerates health passively. Only a health pickup can heal.
+let noRegen=newDuel([],'standard',now);noRegen.players[1]=makeDuelTank('standard',1000,400);noRegen.phase='active';noRegen.startAt=now;noRegen.players[0].hp=40;noRegen.players[1].hp=35;noRegen.pickupTimer=999;
+for(let i=0;i<150;i++){now+=20;noRegen.lastSeen=[now,now];advanceDuel(noRegen,now);}
+assert.equal(noRegen.players[0].hp,40,'Host has no passive health regeneration');assert.equal(noRegen.players[1].hp,35,'Guest has no passive health regeneration');
+noRegen.pickups=[{x:noRegen.players[0].x,y:noRegen.players[0].y,type:'health',life:20}];now+=20;noRegen.lastSeen=[now,now];advanceDuel(noRegen,now);assert.equal(noRegen.players[0].hp,70,'Health pickup still restores 30 HP');
 // Both players must explicitly request a rematch.
 const row=sqlite.prepare('SELECT * FROM rooms WHERE code=?').get(host.code);s=JSON.parse(row.state);s.phase='ended';s.reason='destroyed';s.winner=0;s.lastSeen=[now,now];sqlite.prepare('UPDATE rooms SET state=? WHERE code=?').run(JSON.stringify(s),host.code);
 let rematch=await call('/rematch',{code:host.code},host.token);assert.equal(rematch.phase,'ended');rematch=await call('/rematch',{code:host.code},guest.token);assert.equal(rematch.phase,'active');assert.equal(rematch.players[0].hp,100);assert.equal(rematch.countdown,3);

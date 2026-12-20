@@ -761,7 +761,7 @@ function drawTank(tank, pen = ctx) {
   pen.strokeStyle = "#0a1625"; pen.lineWidth = 3; pen.stroke();
   pen.fillStyle = "#ffffff40"; pen.fillRect(-5, -6, 8, 5);
   pen.restore();
-  if ((tank.displayShield??tank.shield) > 0) {
+  if (tank.shield > 0) {
     pen.strokeStyle = "#80ddff"; pen.lineWidth = 3;
     pen.beginPath(); pen.arc(tank.x, tank.y, 34, 0, Math.PI * 2); pen.stroke();
   }
@@ -770,7 +770,7 @@ function drawTank(tank, pen = ctx) {
 // Small bars follow each tank in arena coordinates and stay visible at the edges.
 function drawTankStatus(tank) {
   if (tank.hp <= 0) return;
-  const hp=tank.displayHp??tank.hp,shield=tank.displayShield??tank.shield;
+  const hp=tank.hp,shield=tank.shield;
   const width = 44, height = 5;
   const shieldWidth = 32;
   // Reserve space for shield points and the ammo icon so nothing clips at the edge.

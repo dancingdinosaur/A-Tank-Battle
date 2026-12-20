@@ -158,7 +158,7 @@ function applyDuelState(state) {
     if(predicted)session.pendingImpacts.delete(key);
     else showDuelImpact(event.target,event.shieldDamage>0);
   }
-  // Reconcile predicted hits with confirmed misses, rather than leaving fake damage.
+  // Drop unconfirmed visual-hit records when the server resolves a shot as a miss.
   for(const [key,impact] of session.pendingImpacts){
     const shooter=state.players[impact.owner];
     const stillFlying=state.bullets.some(b=>(b.id||`${state.round||1}:${b.owner}:${b.shot}`)===key);
@@ -175,7 +175,7 @@ function applyDuelState(state) {
     }
   }
   if(session.seenImpacts.size>256)session.seenImpacts.delete(session.seenImpacts.values().next().value);
-  refreshDuelDamagePreview();
+  expireDuelImpactFeedback();
   session.predictedShots=Math.max(session.predictedShots,confirmedShots);
   session.previous=state;
   ended = state.phase === "ended";
@@ -209,23 +209,17 @@ function predictDuelImpact(bullet,targetIndex) {
   if(session.pendingImpacts.has(key))return;
   const target=targetIndex===session.self?player:enemies[0];
   session.pendingImpacts.set(key,{owner,shot:bullet.shot,target:targetIndex,expiresAt:performance.now()+Math.max(1500,session.rtt*5)});
-  showDuelImpact(targetIndex,(target.displayShield??target.shield)>0);
-  refreshDuelDamagePreview();
+  showDuelImpact(targetIndex,target.shield>0);
+  expireDuelImpactFeedback();
 }
 
-// This changes health-bar feedback only. HP, deaths, and the winner stay authoritative.
-function refreshDuelDamagePreview() {
-  const session=duelSession;
-  if(!session||!player||!enemies[0])return;
-  const views=[player,enemies[0]],indices=[session.self,1-session.self];
-  for(let i=0;i<2;i++){
-    const tank=views[i];let hp=tank.hp,shield=tank.shield;
-    for(const [key,impact] of session.pendingImpacts){
-      if(performance.now()>impact.expiresAt){session.pendingImpacts.delete(key);continue;}
-      if(impact.target!==indices[i])continue;
-      const absorbed=Math.min(shield,15);shield-=absorbed;hp=Math.max(0,hp-(15-absorbed));
-    }
-    tank.displayHp=hp;tank.displayShield=shield;
+// Prediction is limited to particles/flash. Health and shield bars always use
+// confirmed values, so a rejected hit cannot look like automatic regeneration.
+function expireDuelImpactFeedback() {
+  if(!duelSession)return;
+  const now=performance.now();
+  for(const [key,impact] of duelSession.pendingImpacts){
+    if(now>impact.expiresAt)duelSession.pendingImpacts.delete(key);
   }
 }
 
@@ -318,7 +312,7 @@ function updateDuel(dt) {
   // Changed controls should not wait for the next fixed polling interval.
   const sent=session.lastSentInput;
   if(!session.inFlight && now-session.lastSend>=16 && (!sent||session.firePress!==session.lastSentFirePress||input.x!==sent.x||input.y!==sent.y||input.fire!==sent.fire||Math.abs(input.angle-sent.angle)>0.02))pollDuel(session);
-  refreshDuelDamagePreview();
+  expireDuelImpactFeedback();
   updateDuelHUD();
 }
 
@@ -332,8 +326,8 @@ function updateDuelHUD() {
   ui["match-summary"].textContent = performance.now()-session.lastReceived>2000 ? "Reconnecting…" : seconds>0 ? `STARTING IN ${Math.ceil(seconds)}` : "DUEL";
   const available=Math.max(0,player.ammo-Math.max(0,session.predictedShots-(session.state.players[session.self].shots||0)));
   ui.ammo.textContent=player.infiniteAmmo>0?"AMMO ∞":`AMMO ${available}`;
-  ui.effects.textContent = `SHIELD ${player.displayShield??player.shield}`;
-  ui["player-hp"].textContent = `Player health: ${player.displayHp??player.hp} HP`;
+  ui.effects.textContent = `SHIELD ${player.shield}`;
+  ui["player-hp"].textContent = `Player health: ${player.hp} HP`;
 }
 
 async function requestDuelRematch() {
