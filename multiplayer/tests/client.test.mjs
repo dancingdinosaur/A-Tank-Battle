@@ -97,7 +97,7 @@ abilityClient.elements['dont-click'].listeners.click[0]();
 assert.equal(abilityClient.run('currentScreen'),'warning');assert.equal(abilityClient.elements['warning-screen'].hidden,false);
 abilityClient.run('goBack();');assert.equal(abilityClient.run('currentScreen'),'home');
 abilityClient.run('setMode("battle");selectMap("open");startGame();activateInvisibility();');
-assert.equal(abilityClient.run('player.invisible'),10);assert.equal(abilityClient.run('player.abilityCooldown'),90);
+assert.equal(abilityClient.run('player.invisible'),10);assert.equal(abilityClient.run('player.abilityCooldown'),75);
 assert.equal(abilityClient.run('chooseEnemyTarget(enemies[0]) === enemies[0]'),true,'CPU cannot track cloaked player');
 abilityClient.run('update(0.25);activateInvisibility();draw();');assert.equal(abilityClient.run('player.invisible'),9.75,'Early press does not refresh cloak');
 abilityClient.run('restart();');assert.equal(abilityClient.run('player.abilityCooldown'),0,'Fresh game starts ready');

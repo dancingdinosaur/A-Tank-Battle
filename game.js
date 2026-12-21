@@ -506,7 +506,7 @@ function activateInvisibility() {
   }
   if (player.abilityCooldown > 0) return;
   player.invisible = 10;
-  player.abilityCooldown = 90;
+  player.abilityCooldown = 75;
 }
 
 function abilityLabel() {

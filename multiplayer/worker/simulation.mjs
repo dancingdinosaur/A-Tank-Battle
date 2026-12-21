@@ -42,7 +42,7 @@ function stepDuel(s,dt,now){
     // A monotonic press counter preserves short taps and prevents held-key reactivation.
     if((input.abilityPress||0)>(tank.lastAbilityPress||0)){
       tank.lastAbilityPress=input.abilityPress;
-      if(tank.abilityCooldown<=0){tank.invisible=10;tank.abilityCooldown=90;}
+      if(tank.abilityCooldown<=0){tank.invisible=10;tank.abilityCooldown=75;}
     }
     tank.cooldown-=dt;tank.infiniteAmmo=Math.max(0,tank.infiniteAmmo-dt);tank.ammoTimer+=dt;
     while(tank.ammoTimer>=1){tank.ammo++;tank.ammoTimer-=1;}

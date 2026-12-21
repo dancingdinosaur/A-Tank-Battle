@@ -74,9 +74,9 @@ cloak.players[1]=makeDuelTank('heavy',1000,400);cloak.phase='active';cloak.start
 let clock=1000;
 function tickCloak(seconds){for(let n=0;n<Math.round(seconds*60);n++){clock+=1000/60;cloak.lastSeen=[clock,clock];advanceDuel(cloak,clock);}}
 cloak.inputs[0]=cleanInput({abilityPress:1});tickCloak(0.1);
-assert.ok(cloak.players[0].invisible>9.8);assert.ok(cloak.players[0].abilityCooldown>89.8);
+assert.ok(cloak.players[0].invisible>9.8);assert.ok(cloak.players[0].abilityCooldown>74.8);
 tickCloak(10);assert.equal(cloak.players[0].invisible,0);
 cloak.inputs[0]=cleanInput({abilityPress:2});tickCloak(0.1);assert.equal(cloak.players[0].invisible,0,'Cannot bypass recharge with another press');
-tickCloak(80);assert.equal(cloak.players[0].abilityCooldown,0);assert.equal(cloak.players[0].invisible,0,'Holding a press does not auto-activate');
+tickCloak(65);assert.equal(cloak.players[0].abilityCooldown,0);assert.equal(cloak.players[0].invisible,0,'Holding a press does not auto-activate');
 cloak.inputs[0]=cleanInput({abilityPress:3});tickCloak(0.1);assert.ok(cloak.players[0].invisible>9.8);
-console.log('PASS: invisibility lasts 10 seconds, recharges in 90 seconds, rejects early activation, and requires a new press.');
+console.log('PASS: invisibility lasts 10 seconds, recharges in 75 seconds, rejects early activation, and requires a new press.');
