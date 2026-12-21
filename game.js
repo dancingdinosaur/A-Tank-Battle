@@ -47,7 +47,27 @@ function bombEffects(tiles) {
   for (const tile of tiles) burst(tile.x + 40, tile.y + 40, "#ff9c55", 8);
   playSound("explosion");
 }
-// Each strike damages a tank once, and a wall once, even across adjacent tiles.
+// Split a struck rectangle on the 80px wall grid; each section owns its hit count.
+function damageWallTiles(layout, tiles) {
+  const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  let changed = false;
+  const walls = layout.flatMap(wall => {
+    if (!tiles.some(tile => overlaps(wall, tile))) return [wall];
+    changed = true;
+    const pieces = [];
+    for (let y = Math.floor(wall.y / 80) * 80; y < wall.y + wall.h; y += 80) {
+      for (let x = Math.floor(wall.x / 80) * 80; x < wall.x + wall.w; x += 80) {
+        const left = Math.max(x, wall.x), top = Math.max(y, wall.y);
+        const piece = {x: left, y: top, w: Math.min(x + 80, wall.x + wall.w) - left, h: Math.min(y + 80, wall.y + wall.h) - top};
+        piece.bombHits = (wall.bombHits || 0) + Number(tiles.some(tile => overlaps(piece, tile)));
+        if (piece.bombHits < 3) pieces.push(piece);
+      }
+    }
+    return pieces;
+  });
+  return {walls, changed};
+}
+// Each strike damages a tank once; only marked wall sections take a hit.
 function updateBombardment(dt) {
   const b = bombardment;
   b.blast = Math.max(0, b.blast - dt);
@@ -63,10 +83,7 @@ function updateBombardment(dt) {
       tank.shield -= absorbed; tank.hp = Math.max(0, tank.hp - (30 - absorbed));
       if (tank.hp === 0 && tank !== player) burst(tank.x, tank.y, "#ffbd69", 20);
     }
-    walls = walls.filter(w => {
-      if (b.lastTiles.some(tile => rectanglesOverlap(w, tile))) w.bombHits = (w.bombHits || 0) + 1;
-      return (w.bombHits || 0) < 3;
-    });
+    walls = damageWallTiles(walls, b.lastTiles).walls;
     // Destruction can open a shorter route for the enemy tanks.
     for (const enemy of enemies) enemy.pathTimer = 0;
     if (player.hp === 0) finish();
@@ -895,9 +912,9 @@ function draw() {
   for (const w of walls) {
     ctx.fillStyle = "#080f14"; ctx.fillRect(w.x + 7, w.y + 8, w.w, w.h);
     ctx.fillStyle = "#37464a"; ctx.fillRect(w.x, w.y, w.w, w.h);
-    ctx.fillStyle = "#536064"; ctx.fillRect(w.x, w.y, w.w, 5);
-    ctx.strokeStyle = "#263337"; ctx.lineWidth = 2; ctx.strokeRect(w.x + 8, w.y + 12, w.w - 16, w.h - 20);
-    if (w.bombHits) {
+    ctx.fillStyle = "#536064"; ctx.fillRect(w.x, w.y, w.w, Math.min(5, w.h));
+    ctx.strokeStyle = "#263337"; ctx.lineWidth = 2; if (w.w > 16 && w.h > 20) ctx.strokeRect(w.x + 8, w.y + 12, w.w - 16, w.h - 20);
+    if (w.bombHits && w.w > 10 && w.h > 10) {
       ctx.strokeStyle = "#ed9d75"; ctx.lineWidth = 3; ctx.beginPath();
       ctx.moveTo(w.x + w.w * 0.25, w.y + 5); ctx.lineTo(w.x + w.w * 0.6, w.y + w.h * 0.45);
       ctx.lineTo(w.x + w.w * 0.35, w.y + w.h - 5);

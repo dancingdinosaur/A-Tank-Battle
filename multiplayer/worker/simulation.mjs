@@ -34,7 +34,27 @@ export function newDuel(walls, type, now) {
   const spawn=spots[Math.floor(Math.random()*spots.length)];
   return {phase:'waiting',round:1,impactSeq:0,impacts:[],collectionSeq:0,collections:[],pickupSeq:0,initialWalls:walls.map(({x,y,w,h})=>({x,y,w,h})),wallRevision:0,bombardment:{timer:27,warning:0,tiles:[],lastTiles:[],blast:0,seq:0},firePress:[0,0],queuedFire:[false,false],walls,players:[makeDuelTank(type,135,400),null],spawn,bullets:[],pickups:[],pickupTimer:18,lastTick:now,startAt:0,winner:null,reason:'',lastSeen:[now,0],inputs:[{},{}],seq:[-1,-1],expires:now+3600000};
 }
-// Server alone chooses bomb tiles, applies damage, and destroys walls.
+// Split a struck rectangle on the 80px wall grid; each section owns its hit count.
+function damageWallTiles(layout, tiles) {
+  const overlaps = (a, b) => a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  let changed = false;
+  const walls = layout.flatMap(wall => {
+    if (!tiles.some(tile => overlaps(wall, tile))) return [wall];
+    changed = true;
+    const pieces = [];
+    for (let y = Math.floor(wall.y / 80) * 80; y < wall.y + wall.h; y += 80) {
+      for (let x = Math.floor(wall.x / 80) * 80; x < wall.x + wall.w; x += 80) {
+        const left = Math.max(x, wall.x), top = Math.max(y, wall.y);
+        const piece = {x: left, y: top, w: Math.min(x + 80, wall.x + wall.w) - left, h: Math.min(y + 80, wall.y + wall.h) - top};
+        piece.bombHits = (wall.bombHits || 0) + Number(tiles.some(tile => overlaps(piece, tile)));
+        if (piece.bombHits < 3) pieces.push(piece);
+      }
+    }
+    return pieces;
+  });
+  return {walls, changed};
+}
+// Server alone chooses bomb tiles, applies damage, and destroys wall sections.
 export function advanceBombardment(s,dt) {
   const b = s.bombardment ||= {timer:27,warning:0,tiles:[],lastTiles:[],blast:0,seq:0};
   b.blast=Math.max(0,b.blast-dt); b.timer-=dt;
@@ -46,14 +66,9 @@ export function advanceBombardment(s,dt) {
       if(tank.hp<=0 || !b.lastTiles.some(t=>tank.x>=t.x&&tank.x<t.x+80&&tank.y>=t.y&&tank.y<t.y+80))continue;
       const absorbed=Math.min(tank.shield,30);tank.shield-=absorbed;tank.hp=Math.max(0,tank.hp-(30-absorbed));
     }
-    let changed=false;
-    s.walls=s.walls.filter(w=>{
-      if(b.lastTiles.some(t=>w.x<t.x+80&&w.x+w.w>t.x&&w.y<t.y+80&&w.y+w.h>t.y)){
-        w.bombHits=(w.bombHits||0)+1;changed=true;
-      }
-      return (w.bombHits||0)<3;
-    });
-    if(changed)s.wallRevision=(s.wallRevision||0)+1;
+    const damage = damageWallTiles(s.walls, b.lastTiles);
+    s.walls = damage.walls;
+    if(damage.changed)s.wallRevision=(s.wallRevision||0)+1;
   }else if(b.timer<=1e-8){
     const tiles=Array.from({length:150},(_,i)=>({x:i%15*80,y:Math.floor(i/15)*80,w:80,h:80}));
     for(let i=tiles.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[tiles[i],tiles[j]]=[tiles[j],tiles[i]];}
