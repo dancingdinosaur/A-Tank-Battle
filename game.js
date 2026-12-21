@@ -92,7 +92,7 @@ function choosePlayerTank(type) {
 }
 
 const PICKUP_TYPES = {
-  health: { color: "#7defa2", symbol: "+", label: "+30 health" },
+  health: { color: "#7defa2", symbol: "⚙︎", label: "+30 health" },
   shield: { color: "#80ddff", symbol: "S", label: "45 shield points" },
   infiniteAmmo: { color: "#ffe29b", symbol: "∞", label: "Infinite ammo for 8 seconds" }
 };
