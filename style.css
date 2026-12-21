@@ -77,5 +77,5 @@ body.playing #game-screen { width: min(100%, calc((100dvh - 76px) * 1.5)); margi
 .angry-face-frame img { width: 100%; height: auto; display: block; }
 
 /* Twice the normal button dimensions, anchored at the home screen corner. */
-#dont-click { transform: scale(2); transform-origin: top left; }
+#dont-click { color: #ff5555; transform: scale(2); transform-origin: top left; }
 #dont-click:hover, #dont-click:focus-visible { transform: scale(2.08); }
