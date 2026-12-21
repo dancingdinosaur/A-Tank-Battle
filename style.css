@@ -72,7 +72,7 @@ body.playing #game-screen { width: min(100%, calc((100dvh - 76px) * 1.5)); margi
 #room-code-display { color: #ffe29b; font-size: clamp(30px, 7vw, 54px); letter-spacing: 8px; user-select: all; }
 #room-waiting { max-width: 600px; margin: 24px auto; }
 
-.warning-screen h2 { font-size: clamp(23px, 4vw, 40px); line-height: 1.4; }
+.warning-screen h2 { font-size: clamp(36px, 6vw, 72px); line-height: 1.25; }
 .angry-face-frame { width: min(100%, 480px); aspect-ratio: 100 / 93; overflow: hidden; margin: 24px auto 0; background: white; }
 .angry-face-frame img { width: 100%; height: auto; display: block; }
 

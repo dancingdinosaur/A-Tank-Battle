@@ -139,4 +139,4 @@ The server tests use Node's built-in SQLite module, without npm dependencies. Th
 To package the Worker, run `node build.mjs` from `multiplayer/`. Deployment uses the Sites source workflow and the tracked `.openai/hosting.json`; D1 migrations are applied during publication. Updating GitHub Pages alone does not deploy server changes.
 
 ### Invisibility ability
-Press **1** during a match to cloak for **3 seconds**. The ability starts ready and recharges **90 seconds after activation**. Your own tank stays faintly visible; opponents cannot see its body or bars. CPU enemies stop tracking and firing at you while cloaked. You can still fire, collect items, and take damage. Restarting starts a fresh cooldown.
+Press **1** during a match to cloak for **10 seconds**. The ability starts ready and recharges **90 seconds after activation**. Your own tank stays faintly visible; opponents cannot see its body or bars. CPU enemies stop tracking and firing at you while cloaked. You can still fire, collect items, and take damage. Restarting starts a fresh cooldown.

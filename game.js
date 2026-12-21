@@ -505,7 +505,7 @@ function activateInvisibility() {
     return;
   }
   if (player.abilityCooldown > 0) return;
-  player.invisible = 3;
+  player.invisible = 10;
   player.abilityCooldown = 90;
 }
 
