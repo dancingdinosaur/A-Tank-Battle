@@ -278,7 +278,7 @@ function renderScreen(next) {
   document.getElementById("game-screen").hidden = !["game", "editor"].includes(next);
   document.getElementById("map-editor").hidden = next !== "editor";
   document.getElementById("battle-hud").hidden = next !== "game";
-  document.getElementById("app-header").hidden = next === "game" || next === "editor";
+  document.getElementById("app-header").hidden = ["game", "editor", "warning"].includes(next);
   document.getElementById("back-button").hidden = screenHistory.length === 0;
   document.body.classList.toggle("playing", next === "game");
   if (next === "rooms") renderRoomPanel();
