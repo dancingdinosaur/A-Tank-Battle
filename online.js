@@ -137,7 +137,7 @@ function applyDuelState(state) {
     player=duelTankView(mine,state.self);enemies=[duelTankView(theirs,1-state.self)];
     bullets=[];session.retiredBullets=new Set();session.retiredShots=new Set();session.pendingImpacts=new Map();session.seenImpacts=new Set();session.impactAck=0;session.collectionAck=0;session.seenCollections=new Set();session.pickupNotice=null;session.predictedShots=mine.shots||0;session.shotCooldown=mine.cooldown||0;session.visualFireQueued=false;
   } else {
-    const position={x:player.x,y:player.y,angle:player.angle,bodyAngle:player.bodyAngle};
+    const position={x:player.x,y:player.y,angle:player.angle};
     Object.assign(player,duelTankView(mine,state.self),position);
     const otherPosition={x:enemies[0].x,y:enemies[0].y};
     Object.assign(enemies[0],duelTankView(theirs,1-state.self),otherPosition);
@@ -146,8 +146,10 @@ function applyDuelState(state) {
   const now=performance.now(), confirmedShots=mine.shots||0;
   const interval=session.poseReceivedAt===undefined?session.rtt:now-session.poseReceivedAt;
   session.snapshotInterval=Math.max(80,Math.min(500,(session.snapshotInterval||interval)*0.5+interval*0.5));
+  // Both roles use the same confirmed positions and the same short blend.
+  session.localFrom={x:player.x,y:player.y};session.localTo={x:mine.x,y:mine.y};
   session.remoteFrom={x:enemies[0].x,y:enemies[0].y};session.remoteTo={x:theirs.x,y:theirs.y};
-  session.remoteStartedAt=now;session.remoteDuration=Math.max(40,Math.min(80,session.snapshotInterval*0.25));session.poseReceivedAt=now;
+  session.remoteStartedAt=now;session.remoteDuration=40;session.poseReceivedAt=now;
   const confirmed=state.bullets.filter(b=>!session.retiredBullets.has(b.id) && !(b.owner===state.self && session.retiredShots.has(b.shot))).map(b=>{
     const previousBullet=bullets.find(old=>b.id && old.id===b.id || b.owner===state.self && old.predicted && old.shot===b.shot);
     // Never reset a bullet's remaining lifetime when an older position arrives.
@@ -254,18 +256,18 @@ function retireDuelBullet(bullet) {
   }
 }
 
-// Local collision prediction uses authoritative opponent positions. Interpolated
-// enemy graphics must not push the local tank around or block their own animation.
-function moveDuelView(tank,dx,dy,preserveFacing=false,checkOther=true) {
-  const angle=tank.bodyAngle,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/4));
-  const other=tank===player?duelSession?.state.players[1-duelSession.self]:player;
-  const canMove=(x,y)=>isOpen(x,y) && (!checkOther || !other || other.hp<=0 || Math.hypot(x-other.x,y-other.y)>=46);
-  for(let i=0;i<steps;i++){
-    if(canMove(tank.x+dx/steps,tank.y))tank.x+=dx/steps;
-    if(canMove(tank.x,tank.y+dy/steps))tank.y+=dy/steps;
+// The renderer never simulates a separate position for either player's tank.
+// Blend both views by the same amount, then reach the server's exact endpoint.
+function renderDuelPositions(session,now) {
+  if(!session.localFrom || !session.remoteFrom)return;
+  const t=Math.max(0,Math.min(1,(now-session.remoteStartedAt)/session.remoteDuration));
+  for(const [tank,from,to] of [[player,session.localFrom,session.localTo],[enemies[0],session.remoteFrom,session.remoteTo]]){
+    const x=from.x+(to.x-from.x)*t,y=from.y+(to.y-from.y)*t;
+    if(isOpen(x,y)){tank.x=x;tank.y=y;}
+    // Server movement may turn a corner between packets. Do not leave a view
+    // permanently stuck behind cover because its straight blend crosses a wall.
+    if(t===1 && isOpen(to.x,to.y)){tank.x=to.x;tank.y=to.y;}
   }
-  if(!preserveFacing && (dx||dy))tank.bodyAngle=Math.atan2(dy,dx);
-  else tank.bodyAngle=angle;
 }
 
 function updateDuel(dt) {
@@ -273,13 +275,9 @@ function updateDuel(dt) {
   if(!session || !session.state.players[1])return;
   const state=session.state,now=performance.now(),input=duelControls(),age=(now-session.lastReceived)/1000;
   const responsive=state.phase==="active" && !ended && duelCountdown()===0 && age<1 && !document.hidden;
-  const stats=ENEMY_TYPES[player.type],speed=225*stats.speedScale;
+  const stats=ENEMY_TYPES[player.type];
   session.shotCooldown=Math.max(0,session.shotCooldown-dt);
-  const beforeMovement={x:player.x,y:player.y};
   if(responsive){
-    // Predict our own movement at display rate instead of waiting for the server.
-    const length=Math.hypot(input.x,input.y)||1;
-    moveDuelView(player,input.x/length*speed*dt,input.y/length*speed*dt);
     const available=Math.max(0,state.players[state.self].ammo-Math.max(0,session.predictedShots-(state.players[state.self].shots||0)));
     if((input.fire||session.visualFireQueued)&&session.shotCooldown<=0&&(available>0||player.infiniteAmmo>0)){
       const shot=++session.predictedShots;
@@ -289,28 +287,7 @@ function updateDuel(dt) {
     session.visualFireQueued=false;
   }
   player.angle=Math.atan2(mouse.y-player.y,mouse.x-player.x);
-  const authoritative=state.players[state.self],error=Math.hypot(authoritative.x-player.x,authoritative.y-player.y);
-  const allowance=Math.max(20,speed*Math.min(0.7,session.rtt/1000+0.12));
-  const idleAcknowledged=!input.x&&!input.y&&!session.inFlight&&state.ack===session.seq;
-  if(age<1 && (!responsive || error>allowance || idleAcknowledged)){
-    const correction=1-Math.exp(-9*dt);
-    let dx=(authoritative.x-player.x)*correction,dy=(authoritative.y-player.y)*correction;
-    // Limit corrections to a small part of this frame's actual movement. A delayed
-    // packet can no longer reverse held input, even when the tank meets a wall.
-    const moving=responsive && (input.x||input.y);
-    const budget=moving?Math.hypot(player.x-beforeMovement.x,player.y-beforeMovement.y)*0.2:speed*0.6*dt;
-    const distance=Math.hypot(dx,dy);
-    if(distance>budget && distance>0){dx*=budget/distance;dy*=budget/distance;}
-    moveDuelView(player,dx,dy,true);
-  }
-  // Interpolate between real snapshots rather than repeatedly guessing past them
-  // and then pulling the opponent backward whenever a packet arrives.
-  if(session.remoteFrom && session.remoteTo){
-    const t=Math.max(0,Math.min(1,(now-session.remoteStartedAt)/session.remoteDuration));
-    const targetX=session.remoteFrom.x+(session.remoteTo.x-session.remoteFrom.x)*t;
-    const targetY=session.remoteFrom.y+(session.remoteTo.y-session.remoteFrom.y)*t;
-    moveDuelView(enemies[0],targetX-enemies[0].x,targetY-enemies[0].y,true,false);
-  }
+  renderDuelPositions(session,now);
   if(age<1 && !ended){
     for(const bullet of bullets){
       bullet.life-=dt;const steps=Math.max(1,Math.ceil(570*dt/4));

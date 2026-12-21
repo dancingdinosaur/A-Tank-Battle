@@ -49,7 +49,23 @@ roomState.inputs=[{},{}];roomState.pickups=[{id:'pickup-test',x:roomState.player
 db.prepare('UPDATE rooms SET state=? WHERE code=?').run(JSON.stringify(roomState),code);
 now+=20;host.run('duelSession.inFlight=false;');await host.run('pollDuel(duelSession)');assert.equal(host.run('player.shield'),45,'Confirmed shield applies');assert(host.elements['match-summary'].textContent.includes('YOU COLLECTED SHIELD'));
 const pickupParticles=host.run('particles.length');await host.run('pollDuel(duelSession)');assert.equal(host.run('particles.length'),pickupParticles,'Pickup effect not duplicated');assert.equal(host.run('duelSession.state.collections.length'),0,'Acknowledged pickups omitted');
-// Simulate a 400ms round trip with no response available: controls still move now.
+// The same authoritative world must render identically from either player role.
+const left=browser(),right=browser(),world=JSON.stringify(host.run('duelSession.state'));
+for(const [view,self] of [[left,0],[right,1]]){
+ view.run(`finishTutorial();mode='duel';renderScreen('game');const snapshot={...${world},self:${self},version:1,countdown:0};duelSession={self:${self},seq:1,state:snapshot,version:-1,lastReceived:performance.now(),rtt:400,inFlight:true,inputInFlight:true,previous:null,predictedShots:0,shotCooldown:0};ended=false;particles=[];bullets=[];enemies=[];applyDuelState(snapshot);`);
+}
+left.run('keys.add("KeyD");updateDuel(1/60);');right.run('keys.add("KeyA");updateDuel(1/60);');
+assert(Math.abs(left.run('player.x')-right.run('enemies[0].x'))<.001,'Host tank matches across both screens');
+assert(Math.abs(left.run('enemies[0].x')-right.run('player.x'))<.001,'Guest tank matches across both screens');
+// Matching snapshots remain identical through the whole blend, not only at spawn.
+const common=JSON.parse(world);common.version=2;common.countdown=0;common.players[0].x+=30;common.players[1].y-=20;
+for(const [view,self] of [[left,0],[right,1]])view.run(`applyDuelState({...${JSON.stringify(common)},self:${self}});`);
+now+=20;left.run('updateDuel(1/60);');right.run('updateDuel(1/60);');
+assert(Math.abs(left.run('player.x')-right.run('enemies[0].x'))<.001,'Both views share the same midway position');
+assert(Math.abs(left.run('enemies[0].y')-right.run('player.y'))<.001,'Both roles interpolate consistently');
+now+=30;left.run('updateDuel(1/60);');right.run('updateDuel(1/60);');
+assert.equal(left.run('player.x'),common.players[0].x);assert.equal(right.run('enemies[0].x'),common.players[0].x);assert.equal(left.run('enemies[0].y'),common.players[1].y);assert.equal(right.run('player.y'),common.players[1].y);
+// With a delayed reply, controls cannot invent a different world position locally.
 host.run(`
   duelSession.inFlight=true;duelSession.inputInFlight=true;duelSession.rtt=400;duelSession.lastReceived=performance.now();
   duelSession.state.countdown=0;duelSession.state.phase='active';ended=false;
@@ -57,18 +73,18 @@ host.run(`
   duelSession.state.players[duelSession.self].x=500;duelSession.state.players[duelSession.self].y=400;
   duelSession.state.players[duelSession.self].ammo=10;
   duelSession.state.players[duelSession.self].shots=0;duelSession.predictedShots=0;duelSession.shotCooldown=0;
-  walls=[];keys.clear();keys.add('KeyD');updateDuel(1/60);
+  walls=[];duelSession.localFrom={x:500,y:400};duelSession.localTo={x:500,y:400};duelSession.remoteFrom={x:1000,y:400};duelSession.remoteTo={x:1000,y:400};keys.clear();keys.add('KeyD');updateDuel(1/60);
 `);
-assert(Math.abs(host.run('player.x')-(500+146.25/60))<.01,'Immediate movement without server reply');
+assert.equal(host.run('player.x'),500,'No unconfirmed movement while waiting for server reply');
 assert.equal(host.run('duelSession.state.players[duelSession.self].x'),500,'Prediction never changes authoritative snapshot');
 host.run('keys.clear();noteDuelFire();updateDuel(1/60);');
 assert(host.run('bullets.some(b=>b.predicted)'), 'Short tap creates immediate shot visual');
 assert.equal(host.run('duelSession.predictedShots'),1);assert(host.elements.ammo.textContent.includes('9'),'Pending shot reserves ammo visually');
 host.run('updateDuel(1/60);');assert.equal(host.run('duelSession.predictedShots'),1,'Cooldown prevents duplicate prediction');
 // Prediction cannot move through walls or start during the countdown.
-host.run('bullets=[];player.x=270;player.y=400;walls=[{x:300,y:320,w:80,h:160}];keys.add("KeyD");for(let i=0;i<40;i++)updateDuel(1/60);');
+host.run('bullets=[];player.x=270;player.y=400;duelSession.localFrom={x:270,y:400};duelSession.localTo={x:270,y:400};walls=[{x:300,y:320,w:80,h:160}];keys.add("KeyD");for(let i=0;i<40;i++)updateDuel(1/60);');
 assert(host.run('player.x')<=277.001,'Predicted tank respects cover');
-host.run('player.x=200;walls=[];duelSession.state.countdown=3;duelSession.state.players[duelSession.self].x=200;updateDuel(1/60);');assert.equal(host.run('player.x'),200,'No movement before countdown');
+host.run('player.x=200;duelSession.localFrom={x:200,y:400};duelSession.localTo={x:200,y:400};walls=[];duelSession.state.countdown=3;duelSession.state.players[duelSession.self].x=200;updateDuel(1/60);');assert.equal(host.run('player.x'),200,'No movement before countdown');
 // Extrapolation stops after a prolonged network stall.
 host.run('duelSession.state.countdown=0;player.x=200;');now+=1500;host.run('updateDuel(1/60);');assert.equal(host.run('player.x'),200,'No continued prediction while disconnected');
 host.run('goBack();');await settle();assert.equal(host.run('duelSession'),null);assert.equal(host.run('currentScreen'),'tanks');

@@ -18,8 +18,8 @@ function initialize(){clock=0;run(`{
  ended=false;particles=[];bullets=[];enemies=[];keys.clear();mouse.down=false;applyDuelState(initial);
 }`);}
 initialize();
-// A delayed snapshot must not reverse movement while the player holds right.
-run('duelSession.state.players[0].x=400;keys.add("KeyD");');const before=run('player.x');run('updateDuel(1/60);');assert(run('player.x')>=before,'Server corrections must not yank a moving tank backward');
+// Held controls cannot move a tank beyond the confirmed snapshot.
+run('keys.add("KeyD");');const before=run('player.x');for(let i=0;i<30;i++){clock+=16;run('updateDuel(1/60);');}assert.equal(run('player.x'),before,'No client-only position drift between server updates');
 initialize();
 // An expired authoritative shot must not be resurrected by a later snapshot.
 run(`
@@ -45,9 +45,10 @@ assert.equal(run('bullets.length'),1,'A new round clears retired shots');
 initialize();clock=300;run('applyDuelState({...duelSession.state,version:2,motion:[{x:0,y:0},{x:225,y:0}],players:duelSession.state.players.map((t,i)=>i===1?{...t,x:1050}:t)});');
 clock=400;run('updateDuel(1/60);');assert(run('enemies[0].x')>=1000 && run('enemies[0].x')<=1050,'Opponent interpolates between received positions');
 clock=800;run('updateDuel(1/60);');assert(Math.abs(run('enemies[0].x')-1050)<.0001,'Opponent does not guess beyond newest position');
-// Large idle corrections are rate-limited, rather than jumping on one frame.
-initialize();run('duelSession.state.players[0].x=400;duelSession.inFlight=false;duelSession.lastSend=performance.now();updateDuel(1/60);');
-assert(Math.abs(run('player.x')-500)<=225*.6/60+.001,'Idle correction is smooth and bounded');
+// Both moving and idle tanks reach their exact confirmed endpoint after 40ms.
+initialize();clock=100;run('applyDuelState({...duelSession.state,version:2,players:duelSession.state.players.map((t,i)=>i===0?{...t,x:400}:t)});');
+clock=120;run('updateDuel(1/60);');assert.equal(run('player.x'),450,'Short blend is shared and linear');
+clock=150;run('updateDuel(1/60);');assert.equal(run('player.x'),400,'Confirmed endpoint is reached exactly');
 // Online projectiles must stop on a rendered tank instead of passing through it.
 initialize();run(`
  enemies[0].x=600;enemies[0].y=400;duelSession.state.players[1].x=600;duelSession.state.players[1].y=400;
