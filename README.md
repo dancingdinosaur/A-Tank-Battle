@@ -140,3 +140,6 @@ To package the Worker, run `node build.mjs` from `multiplayer/`. Deployment uses
 
 ### Invisibility ability
 Press **1** during a match to cloak for **10 seconds**. The ability starts ready and recharges **75 seconds after activation**. Your own tank stays faintly visible; opponents cannot see its body or bars. CPU enemies stop tracking and firing at you while cloaked. You can still fire, collect items, and take damage. Restarting starts a fresh cooldown.
+
+### Bombing runs
+Battle Waves and Online 1v1 bomb 15 distinct random 80×80 tiles every 30 seconds. At 27 seconds, faint red squares and red **!** marks give you 3 seconds to escape the first strike. Each strike deals 30 damage if your tank's center is in a marked tile; shields absorb damage first, and cloaking does not protect you. Walls take one hit per bombing run that overlaps them, show cracks after hits, and disappear on the third hit. Walls return on Restart or Rematch; saved maps remain intact. Timers pause in offline menus, and Target Practice has no bombs. The server controls online warnings, damage, and wall destruction for both players.

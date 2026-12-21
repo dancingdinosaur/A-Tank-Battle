@@ -30,6 +30,65 @@ const SPAWN_AREA = { x: 80, y: 320, w: 160, h: 160 };
 let editing = false, editorTool = "place", mapBeforeEdit = [], lastPaintedCell = "";
 let player, enemies, bullets, particles, pickups, score, ended, lastTime;
 let wave, waveTimer, pickupTimer;
+// Bombing uses the editor's 80px tiles: warnings at 27s, strikes at 30s.
+let bombardment = newBombardment();
+function newBombardment() {
+  return { timer: 27, warning: 0, tiles: [], lastTiles: [], blast: 0, seq: 0 };
+}
+function randomBombTiles() {
+  const tiles = Array.from({length: 150}, (_, i) => ({x: (i % 15) * 80, y: Math.floor(i / 15) * 80, w: 80, h: 80}));
+  for (let i = tiles.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [tiles[i], tiles[j]] = [tiles[j], tiles[i]];
+  }
+  return tiles.slice(0, 15);
+}
+function bombEffects(tiles) {
+  for (const tile of tiles) burst(tile.x + 40, tile.y + 40, "#ff9c55", 8);
+  playSound("explosion");
+}
+// Each strike damages a tank once, and a wall once, even across adjacent tiles.
+function updateBombardment(dt) {
+  const b = bombardment;
+  b.blast = Math.max(0, b.blast - dt);
+  b.timer -= dt;
+  if (b.warning > 0) {
+    b.warning = Math.max(0, b.warning - dt);
+    if (b.warning > 1e-8) return;
+    b.warning = 0; b.lastTiles = b.tiles; b.tiles = []; b.blast = 0.5; b.seq++;
+    bombEffects(b.lastTiles);
+    for (const tank of [player, ...enemies]) {
+      if (tank.hp <= 0 || !b.lastTiles.some(t => tank.x >= t.x && tank.x < t.x + 80 && tank.y >= t.y && tank.y < t.y + 80)) continue;
+      const absorbed = Math.min(tank.shield, 30);
+      tank.shield -= absorbed; tank.hp = Math.max(0, tank.hp - (30 - absorbed));
+      if (tank.hp === 0 && tank !== player) burst(tank.x, tank.y, "#ffbd69", 20);
+    }
+    walls = walls.filter(w => {
+      if (b.lastTiles.some(tile => rectanglesOverlap(w, tile))) w.bombHits = (w.bombHits || 0) + 1;
+      return (w.bombHits || 0) < 3;
+    });
+    // Destruction can open a shorter route for the enemy tanks.
+    for (const enemy of enemies) enemy.pathTimer = 0;
+    if (player.hp === 0) finish();
+  } else {
+    if (b.timer <= 1e-8) { b.timer += 30; b.tiles = randomBombTiles(); b.warning = 3; }
+  }
+}
+function drawBombardment() {
+  if (mode === "practice" || !bombardment) return;
+  ctx.save();
+  for (const tile of bombardment.warning > 0 ? bombardment.tiles : []) {
+    ctx.fillStyle = "#ff303033"; ctx.fillRect(tile.x, tile.y, 80, 80);
+    ctx.strokeStyle = "#ff5555"; ctx.lineWidth = 2; ctx.strokeRect(tile.x + 1, tile.y + 1, 78, 78);
+    ctx.fillStyle = "#ff4545"; ctx.font = "bold 44px Courier New"; ctx.textAlign = "center";
+    ctx.fillText("!", tile.x + 40, tile.y + 55);
+  }
+  if (bombardment.blast > 0) {
+    ctx.fillStyle = `rgba(255, 145, 55, ${bombardment.blast * 0.8})`;
+    for (const tile of bombardment.lastTiles) ctx.fillRect(tile.x, tile.y, 80, 80);
+  }
+  ctx.restore();
+}
 let mode = "battle";
 let onHomeScreen = true;
 let currentScreen = "home", screenHistory = [];
@@ -398,6 +457,8 @@ function restart() {
   document.getElementById("play-again").textContent = "Play again";
   document.getElementById("wave-label").textContent = "WAVE";
   document.getElementById("score-label").textContent = "SCORE";
+  walls = (savedMaps[selectedMap] || MAP_PRESETS[selectedMap]?.walls || walls).map(({x,y,w,h}) => ({x,y,w,h}));
+  bombardment = newBombardment();
   player = makePlayer(playerType);
   player.ammo = STARTING_AMMO;
   player.ammoTimer = 0;
@@ -707,6 +768,9 @@ function update(dt) {
     if (!player.invisible) shoot(enemy);
   }
 
+  updateBombardment(dt);
+  if (ended) return;
+
   // Substeps prevent fast bullets from skipping through thin walls or tanks.
   for (const bullet of bullets) {
     const steps = Math.max(1, Math.ceil(Math.hypot(bullet.vx, bullet.vy) * dt / 4));
@@ -833,8 +897,16 @@ function draw() {
     ctx.fillStyle = "#37464a"; ctx.fillRect(w.x, w.y, w.w, w.h);
     ctx.fillStyle = "#536064"; ctx.fillRect(w.x, w.y, w.w, 5);
     ctx.strokeStyle = "#263337"; ctx.lineWidth = 2; ctx.strokeRect(w.x + 8, w.y + 12, w.w - 16, w.h - 20);
+    if (w.bombHits) {
+      ctx.strokeStyle = "#ed9d75"; ctx.lineWidth = 3; ctx.beginPath();
+      ctx.moveTo(w.x + w.w * 0.25, w.y + 5); ctx.lineTo(w.x + w.w * 0.6, w.y + w.h * 0.45);
+      ctx.lineTo(w.x + w.w * 0.35, w.y + w.h - 5);
+      if (w.bombHits > 1) { ctx.moveTo(w.x + 5, w.y + w.h * 0.7); ctx.lineTo(w.x + w.w - 5, w.y + w.h * 0.25); }
+      ctx.stroke();
+    }
   }
   if (editing) { drawMapEditor(); return; }
+  drawBombardment();
   for (const pickup of pickups) {
     const type = PICKUP_TYPES[pickup.type];
     ctx.globalAlpha = pickup.pendingCollection ? 0.55 : pickup.life < 4 ? 0.5 + Math.sin(pickup.life * 12) * 0.3 : 1;

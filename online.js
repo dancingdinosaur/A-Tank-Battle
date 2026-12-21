@@ -94,7 +94,7 @@ async function pollDuel(session, priority=false) {
   if(priority)session.lastInputSend=started;
   const seq=++session.seq;
   try {
-    const state=await duelRequest("/sync",{code:session.code,seq,input,firePress:session.firePress,compact:true,impactAck:session.impactAck||0,collectionAck:session.collectionAck||0,round:session.state.round||1},session.token);
+    const state=await duelRequest("/sync",{code:session.code,seq,input,wallRevision:session.state.wallRevision||0,firePress:session.firePress,compact:true,impactAck:session.impactAck||0,collectionAck:session.collectionAck||0,round:session.state.round||1},session.token);
     if(duelSession!==session)return;
     const sample=performance.now()-started;
     session.rtt=session.rtt*0.75+sample*0.25;
@@ -144,6 +144,9 @@ function applyDuelState(state) {
     const otherPosition={x:enemies[0].x,y:enemies[0].y};
     Object.assign(enemies[0],duelTankView(theirs,1-state.self),otherPosition);
   }
+  const oldBomb = bombardment;
+  bombardment = state.bombardment || newBombardment();
+  if (!freshRound && bombardment.seq > (oldBomb?.seq || 0) && bombardment.blast > 0) bombEffects(bombardment.lastTiles);
   pickups=state.pickups.map(pickup=>({...pickup}));
   const now=performance.now(), confirmedShots=mine.shots||0;
   const interval=session.poseReceivedAt===undefined?session.rtt:now-session.poseReceivedAt;
@@ -277,6 +280,7 @@ function updateDuel(dt) {
   if(!session || !session.state.players[1])return;
   const state=session.state,now=performance.now(),input=duelControls(),age=(now-session.lastReceived)/1000;
   const responsive=state.phase==="active" && !ended && duelCountdown()===0 && age<1 && !document.hidden;
+  if (bombardment) bombardment.blast = Math.max(0, bombardment.blast - dt);
   const stats=ENEMY_TYPES[player.type];
   session.shotCooldown=Math.max(0,session.shotCooldown-dt);
   if(responsive){

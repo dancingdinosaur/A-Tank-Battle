@@ -65,6 +65,25 @@ collection=await call('/sync',{code:host.code,seq:9,input:{},compact:true,round:
 // Both players must explicitly request a rematch.
 const row=sqlite.prepare('SELECT * FROM rooms WHERE code=?').get(host.code);s=JSON.parse(row.state);s.phase='ended';s.reason='destroyed';s.winner=0;s.lastSeen=[now,now];sqlite.prepare('UPDATE rooms SET state=? WHERE code=?').run(JSON.stringify(s),host.code);
 let rematch=await call('/rematch',{code:host.code},host.token);assert.equal(rematch.phase,'ended');rematch=await call('/rematch',{code:host.code},guest.token);assert.equal(rematch.phase,'active');assert.equal(rematch.players[0].hp,100);assert.equal(rematch.countdown,3);
+// Bomb warnings and damaged walls reach both clients; unchanged walls stay compact.
+const mapWall={x:600,y:320,w:80,h:160};
+const bombHost=await call('/rooms',{walls:[mapWall],type:'standard'});
+const bombGuest=await call('/join',{code:bombHost.code,type:'heavy'});
+let bombState=JSON.parse(sqlite.prepare('SELECT state FROM rooms WHERE code=?').get(bombHost.code).state);
+bombState.walls[0].bombHits=2;bombState.wallRevision=2;
+bombState.bombardment={timer:28,warning:1,tiles:[{x:600,y:320,w:80,h:80}],lastTiles:[],blast:0,seq:0};
+sqlite.prepare('UPDATE rooms SET state=? WHERE code=?').run(JSON.stringify(bombState),bombHost.code);
+const hostWarning=await call('/sync',{code:bombHost.code,seq:1,input:{},compact:true,wallRevision:0},bombHost.token);
+const guestWarning=await call('/sync',{code:bombHost.code,seq:1,input:{},compact:true,wallRevision:0},bombGuest.token);
+assert.deepEqual(hostWarning.bombardment,guestWarning.bombardment);assert.deepEqual(hostWarning.walls,guestWarning.walls);assert.equal(hostWarning.walls[0].bombHits,2);
+const compactWalls=await call('/sync',{code:bombHost.code,seq:2,input:{},compact:true,wallRevision:2},bombHost.token);
+assert.equal(compactWalls.walls,undefined,'Acknowledged map revisions stay compact');
+bombState.phase='ended';bombState.reason='destroyed';bombState.winner=0;bombState.walls=[];bombState.wallRevision=3;
+sqlite.prepare('UPDATE rooms SET state=? WHERE code=?').run(JSON.stringify(bombState),bombHost.code);
+await call('/rematch',{code:bombHost.code},bombHost.token);
+const restoredMap=await call('/rematch',{code:bombHost.code},bombGuest.token);
+assert.deepEqual(restoredMap.walls,[mapWall]);assert.equal(restoredMap.wallRevision,0);assert.equal(restoredMap.bombardment.timer,27);assert.equal(restoredMap.bombardment.tiles.length,0);
+console.log('PASS: synchronized bomb warnings, wall revision delivery, compact acknowledgements, and rematch restores original walls.');
 now+=3600001;assert.equal((await call('/sync',{code:host.code},host.token)).status,404);
 Date.now=originalNow;sqlite.close();console.log('PASS: create/join, concurrent room capacity, authentication, countdown, input limits/sequences, private tokens, leave, map validation, shooting, shield/infinite ammo, cover, stale controls, disconnects, rematch, room expiry.');
 

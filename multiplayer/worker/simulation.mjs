@@ -32,7 +32,33 @@ export function newDuel(walls, type, now) {
   const spots=reachableSpots(walls).filter(p=>Math.hypot(p.x-135,p.y-400)>=600);
   if(!spots.length)throw new Error('Map needs more space for two starting tanks.');
   const spawn=spots[Math.floor(Math.random()*spots.length)];
-  return {phase:'waiting',round:1,impactSeq:0,impacts:[],collectionSeq:0,collections:[],pickupSeq:0,firePress:[0,0],queuedFire:[false,false],walls,players:[makeDuelTank(type,135,400),null],spawn,bullets:[],pickups:[],pickupTimer:18,lastTick:now,startAt:0,winner:null,reason:'',lastSeen:[now,0],inputs:[{},{}],seq:[-1,-1],expires:now+3600000};
+  return {phase:'waiting',round:1,impactSeq:0,impacts:[],collectionSeq:0,collections:[],pickupSeq:0,initialWalls:walls.map(({x,y,w,h})=>({x,y,w,h})),wallRevision:0,bombardment:{timer:27,warning:0,tiles:[],lastTiles:[],blast:0,seq:0},firePress:[0,0],queuedFire:[false,false],walls,players:[makeDuelTank(type,135,400),null],spawn,bullets:[],pickups:[],pickupTimer:18,lastTick:now,startAt:0,winner:null,reason:'',lastSeen:[now,0],inputs:[{},{}],seq:[-1,-1],expires:now+3600000};
+}
+// Server alone chooses bomb tiles, applies damage, and destroys walls.
+export function advanceBombardment(s,dt) {
+  const b = s.bombardment ||= {timer:27,warning:0,tiles:[],lastTiles:[],blast:0,seq:0};
+  b.blast=Math.max(0,b.blast-dt); b.timer-=dt;
+  if(b.warning>0){
+    b.warning=Math.max(0,b.warning-dt);
+    if(b.warning>1e-8)return;
+    b.warning=0;b.lastTiles=b.tiles;b.tiles=[];b.blast=0.5;b.seq++;
+    for(const tank of s.players){
+      if(tank.hp<=0 || !b.lastTiles.some(t=>tank.x>=t.x&&tank.x<t.x+80&&tank.y>=t.y&&tank.y<t.y+80))continue;
+      const absorbed=Math.min(tank.shield,30);tank.shield-=absorbed;tank.hp=Math.max(0,tank.hp-(30-absorbed));
+    }
+    let changed=false;
+    s.walls=s.walls.filter(w=>{
+      if(b.lastTiles.some(t=>w.x<t.x+80&&w.x+w.w>t.x&&w.y<t.y+80&&w.y+w.h>t.y)){
+        w.bombHits=(w.bombHits||0)+1;changed=true;
+      }
+      return (w.bombHits||0)<3;
+    });
+    if(changed)s.wallRevision=(s.wallRevision||0)+1;
+  }else if(b.timer<=1e-8){
+    const tiles=Array.from({length:150},(_,i)=>({x:i%15*80,y:Math.floor(i/15)*80,w:80,h:80}));
+    for(let i=tiles.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[tiles[i],tiles[j]]=[tiles[j],tiles[i]];}
+    b.tiles=tiles.slice(0,15);b.warning=3;b.timer+=30;
+  }
 }
 function stepDuel(s,dt,now){
   for(let i=0;i<2;i++){
@@ -61,6 +87,7 @@ function stepDuel(s,dt,now){
       tank.cooldown=DUEL_TYPES[tank.type].delay;
     }
   }
+  advanceBombardment(s,dt);
   for(const b of s.bullets){
     b.life-=dt;const steps=Math.ceil(570*dt/4);
     for(let k=0;k<steps&&b.life>0;k++){
