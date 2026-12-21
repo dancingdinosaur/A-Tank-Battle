@@ -26,7 +26,7 @@ function reachableSpots(walls) {
 }
 export function makeDuelTank(type, x, y) {
   const stats=DUEL_TYPES[type];
-  return {type,x,y,hp:stats.hp,maxHp:stats.hp,shield:0,infiniteAmmo:0,angle:0,bodyAngle:0,ammo:10,ammoTimer:0,cooldown:0,shots:0};
+  return {type,x,y,hp:stats.hp,maxHp:stats.hp,shield:0,infiniteAmmo:0,invisible:0,abilityCooldown:0,lastAbilityPress:0,angle:0,bodyAngle:0,ammo:10,ammoTimer:0,cooldown:0,shots:0};
 }
 export function newDuel(walls, type, now) {
   const spots=reachableSpots(walls).filter(p=>Math.hypot(p.x-135,p.y-400)>=600);
@@ -37,6 +37,13 @@ export function newDuel(walls, type, now) {
 function stepDuel(s,dt,now){
   for(let i=0;i<2;i++){
     const tank=s.players[i], other=s.players[1-i], input=now-s.lastSeen[i]<600?s.inputs[i]:{};
+    tank.invisible=Math.max(0,(tank.invisible||0)-dt);
+    tank.abilityCooldown=Math.max(0,(tank.abilityCooldown||0)-dt);
+    // A monotonic press counter preserves short taps and prevents held-key reactivation.
+    if((input.abilityPress||0)>(tank.lastAbilityPress||0)){
+      tank.lastAbilityPress=input.abilityPress;
+      if(tank.abilityCooldown<=0){tank.invisible=3;tank.abilityCooldown=90;}
+    }
     tank.cooldown-=dt;tank.infiniteAmmo=Math.max(0,tank.infiniteAmmo-dt);tank.ammoTimer+=dt;
     while(tank.ammoTimer>=1){tank.ammo++;tank.ammoTimer-=1;}
     const x=input.x||0,y=input.y||0,len=Math.hypot(x,y)||1,speed=DUEL_TYPES[tank.type].speed;
@@ -108,5 +115,5 @@ export function advanceDuel(s,now){
   s.lastTick=now;
 }
 export function cleanInput(input){
-  return {x:Number.isFinite(input?.x)?Math.max(-1,Math.min(1,input.x)):0,y:Number.isFinite(input?.y)?Math.max(-1,Math.min(1,input.y)):0,angle:Number.isFinite(input?.angle)?input.angle%(Math.PI*2):0,fire:input?.fire===true};
+  return {abilityPress:Number.isSafeInteger(input?.abilityPress)&&input.abilityPress>=0?input.abilityPress:0,x:Number.isFinite(input?.x)?Math.max(-1,Math.min(1,input.x)):0,y:Number.isFinite(input?.y)?Math.max(-1,Math.min(1,input.y)):0,angle:Number.isFinite(input?.angle)?input.angle%(Math.PI*2):0,fire:input?.fire===true};
 }

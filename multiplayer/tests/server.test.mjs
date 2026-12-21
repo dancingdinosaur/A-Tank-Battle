@@ -24,7 +24,7 @@ await call('/leave',{code:host.code},guest.token);state=await call('/sync',{code
 assert.equal((await call('/join',{code:host.code,type:'heavy'})).status,409);
 assert.equal((await call('/rooms',{walls:[{x:-1,y:0,w:80,h:80}],type:'standard'})).status,400);
 assert.equal((await call('/rooms',{walls:[],type:'turret'})).status,400);
-assert.deepEqual(cleanInput({x:100,y:-100,angle:NaN,fire:'yes'}),{x:1,y:-1,angle:0,fire:false});
+assert.deepEqual(cleanInput({x:100,y:-100,angle:NaN,fire:'yes'}),{abilityPress:0,x:1,y:-1,angle:0,fire:false});
 // Simulation damage, ammo, cover, buffs, stale controls, and disconnects.
 let s=newDuel([],'standard',now);s.players[1]=makeDuelTank('heavy',230,400);s.phase='active';s.startAt=now;s.lastSeen=[now,now];s.inputs[0]={fire:true,angle:0};s.inputs[1]={};
 for(let i=0;i<22;i++){now+=20;s.lastSeen=[now,now];advanceDuel(s,now);}
@@ -67,3 +67,16 @@ const row=sqlite.prepare('SELECT * FROM rooms WHERE code=?').get(host.code);s=JS
 let rematch=await call('/rematch',{code:host.code},host.token);assert.equal(rematch.phase,'ended');rematch=await call('/rematch',{code:host.code},guest.token);assert.equal(rematch.phase,'active');assert.equal(rematch.players[0].hp,100);assert.equal(rematch.countdown,3);
 now+=3600001;assert.equal((await call('/sync',{code:host.code},host.token)).status,404);
 Date.now=originalNow;sqlite.close();console.log('PASS: create/join, concurrent room capacity, authentication, countdown, input limits/sequences, private tokens, leave, map validation, shooting, shield/infinite ammo, cover, stale controls, disconnects, rematch, room expiry.');
+
+// Cloak duration and recharge are authoritative, even across repeated syncs.
+const cloak=newDuel([], 'standard', 1000);
+cloak.players[1]=makeDuelTank('heavy',1000,400);cloak.phase='active';cloak.startAt=1000;
+let clock=1000;
+function tickCloak(seconds){for(let n=0;n<Math.round(seconds*60);n++){clock+=1000/60;cloak.lastSeen=[clock,clock];advanceDuel(cloak,clock);}}
+cloak.inputs[0]=cleanInput({abilityPress:1});tickCloak(0.1);
+assert.ok(cloak.players[0].invisible>2.8);assert.ok(cloak.players[0].abilityCooldown>89.8);
+tickCloak(3);assert.equal(cloak.players[0].invisible,0);
+cloak.inputs[0]=cleanInput({abilityPress:2});tickCloak(0.1);assert.equal(cloak.players[0].invisible,0,'Cannot bypass recharge with another press');
+tickCloak(87);assert.equal(cloak.players[0].abilityCooldown,0);assert.equal(cloak.players[0].invisible,0,'Holding a press does not auto-activate');
+cloak.inputs[0]=cleanInput({abilityPress:3});tickCloak(0.1);assert.ok(cloak.players[0].invisible>2.8);
+console.log('PASS: invisibility lasts 3 seconds, recharges in 90 seconds, rejects early activation, and requires a new press.');

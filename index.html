@@ -23,11 +23,15 @@
       </div>
       <div class="menu-actions"><button id="tutorial-button" type="button">How to play</button><button id="sound-toggle" type="button" aria-pressed="false">Sound: On</button></div>
     </section>
+    <section id="warning-screen" class="menu-screen warning-screen" aria-labelledby="warning-title" hidden>
+      <h2 id="warning-title" tabindex="-1">WHY DID U DO THAT?<br>I DON'T LIKE U</h2>
+      <div class="angry-face-frame"><img onerror="this.parentElement.hidden=true" src="assets/angry-face.png" alt="Angry face" width="736" height="736"></div>
+    </section>
     <section id="tutorial-screen" class="menu-screen" aria-labelledby="tutorial-title" hidden>
       <p class="eyebrow">WELCOME, COMMANDER</p><h2 id="tutorial-title" tabindex="-1">Your first mission</h2>
       <div class="tutorial-steps">
         <article><span>01</span><h3>Move &amp; aim</h3><p>Use <b>WASD</b> or the <b>arrow keys</b> to move. Point your <b>mouse</b> to aim the cannon.</p></article>
-        <article><span>02</span><h3>Fire &amp; take cover</h3><p>Hold <b>left click</b> or <b>Space</b> to fire. Start with 10 rounds and gain one per second. Walls stop shots. Press <b>R</b> to restart.</p></article>
+        <article><span>02</span><h3>Fire &amp; take cover</h3><p>Hold <b>left click</b> or <b>Space</b> to fire. Start with 10 rounds and gain one per second. Walls stop shots. Press <b>1</b> to become invisible for 3 seconds (90-second recharge). Press <b>R</b> to restart.</p></article>
         <article><span>03</span><h3>Stay in the fight</h3><p>Collect <b class="green">+ health</b>, <b class="cyan">S shields</b>, and <b class="gold">∞ infinite ammo</b>. Enemies can collect them too! Small bars above each tank show its health and shield.</p></article>
       </div>
       <p class="help-note">Next: choose a mode, choose a map, then pick your tank. Back always returns to the previous screen.</p>

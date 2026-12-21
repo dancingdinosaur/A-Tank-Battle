@@ -272,7 +272,7 @@ function renderScreen(next) {
   currentScreen = next;
   onHomeScreen = next !== "game";
   clearInput(); lastTime = undefined;
-  for (const screen of ["home", "tutorial", "maps", "tanks", "rooms"]) {
+  for (const screen of ["home", "tutorial", "maps", "tanks", "rooms", "warning"]) {
     document.getElementById(`${screen}-screen`).hidden = next !== screen;
   }
   document.getElementById("game-screen").hidden = !["game", "editor"].includes(next);
@@ -363,7 +363,7 @@ function renderTankPreviews() {
 }
 
 function makeTank(x, y, color) {
-  return { x, y, color, hp: 100, maxHp: 100, shield: 0, infiniteAmmo: 0, angle: 0, bodyAngle: 0, cooldown: 0 };
+  return { x, y, color, hp: 100, maxHp: 100, shield: 0, infiniteAmmo: 0, invisible: 0, abilityCooldown: 0, angle: 0, bodyAngle: 0, cooldown: 0 };
 }
 
 // New types debut gradually; later waves always include all four roles.
@@ -496,10 +496,28 @@ function shoot(tank) {
   tank.cooldown = tank.fireDelay;
 }
 
-// Player and crates have equal priority: pursue whichever is nearest in pixels.
+// Cloaking hides your tank, but does not stop incoming bullets or consume ammo.
+function activateInvisibility() {
+  if (!player || ended || editing || onHomeScreen) return;
+  if (mode === "duel") {
+    if (!duelSession || duelCountdown() > 0 || player.abilityCooldown > 0) return;
+    duelSession.abilityPress = (duelSession.abilityPress || 0) + 1;
+    return;
+  }
+  if (player.abilityCooldown > 0) return;
+  player.invisible = 3;
+  player.abilityCooldown = 90;
+}
+
+function abilityLabel() {
+  return player.invisible > 0 ? `INVISIBLE ${Math.ceil(player.invisible)}s` :
+    player.abilityCooldown > 0 ? `[1] CLOAK ${Math.ceil(player.abilityCooldown)}s` : "[1] CLOAK READY";
+}
+
+// Visible players and crates have equal priority: pursue whichever is nearest.
 function chooseEnemyTarget(enemy) {
-  let target = player;
-  let nearest = Math.hypot(player.x - enemy.x, player.y - enemy.y);
+  let target = player.invisible > 0 ? enemy : player;
+  let nearest = player.invisible > 0 ? Infinity : Math.hypot(player.x - enemy.x, player.y - enemy.y);
   for (const pickup of pickups) {
     const distance = Math.hypot(pickup.x - enemy.x, pickup.y - enemy.y);
     if (pickup.life > 0 && distance < nearest) {
@@ -641,6 +659,8 @@ function update(dt) {
   particles = particles.filter(p => p.life > 0);
   if (ended) return;
   regenerateAmmo(dt);
+  player.invisible = Math.max(0, (player.invisible || 0) - dt);
+  player.abilityCooldown = Math.max(0, (player.abilityCooldown || 0) - dt);
   player.cooldown -= dt;
   player.infiniteAmmo = Math.max(0, player.infiniteAmmo - dt);
   if (mode === "practice") { updatePractice(dt); return; }
@@ -667,7 +687,7 @@ function update(dt) {
     if (enemy.hp <= 0) continue;
     enemy.cooldown -= dt;
     enemy.infiniteAmmo = Math.max(0, enemy.infiniteAmmo - dt);
-    enemy.angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
+    if (!player.invisible) enemy.angle = Math.atan2(player.y - enemy.y, player.x - enemy.x);
     enemy.pathTimer -= dt;
     const target = chooseEnemyTarget(enemy);
     // Keep combat distance from the player, but drive all the way to a crate.
@@ -684,7 +704,7 @@ function update(dt) {
       const distance = Math.hypot(dx, dy) || 1;
       moveTank(enemy, dx / distance * Math.min(distance, enemy.speed * dt), dy / distance * Math.min(distance, enemy.speed * dt));
     }
-    shoot(enemy);
+    if (!player.invisible) shoot(enemy);
   }
 
   // Substeps prevent fast bullets from skipping through thin walls or tanks.
@@ -729,7 +749,9 @@ function update(dt) {
 
 // Draw the hull and turret separately: driving and aiming are independent.
 function drawTank(tank, pen = ctx) {
-  if (tank.hp <= 0) return;
+  if (tank.hp <= 0 || (tank !== player && tank.invisible > 0)) return;
+  pen.save();
+  if (tank === player && tank.invisible > 0) pen.globalAlpha = 0.3;
   const bodyColor=tank.damageFlashUntil>performance.now()?"#fff0ca":tank.color;
   pen.save(); pen.translate(tank.x, tank.y); pen.rotate(tank.bodyAngle);
   if (tank.type === "turret") {
@@ -765,11 +787,12 @@ function drawTank(tank, pen = ctx) {
     pen.strokeStyle = "#80ddff"; pen.lineWidth = 3;
     pen.beginPath(); pen.arc(tank.x, tank.y, 34, 0, Math.PI * 2); pen.stroke();
   }
+  pen.restore();
 }
 
 // Small bars follow each tank in arena coordinates and stay visible at the edges.
 function drawTankStatus(tank) {
-  if (tank.hp <= 0) return;
+  if (tank.hp <= 0 || (tank !== player && tank.invisible > 0)) return;
   const hp=tank.hp,shield=tank.shield;
   const width = 44, height = 5;
   const shieldWidth = 32;
@@ -833,6 +856,8 @@ function draw() {
   ctx.globalAlpha = 1;
   drawTankStatus(player);
   for (const enemy of enemies) drawTankStatus(enemy);
+  ctx.fillStyle = "#a6dcff"; ctx.font = "bold 16px Courier New"; ctx.textAlign = "left";
+  ctx.fillText(abilityLabel(), 22, HEIGHT - 22);
   if (!ended) {
     ctx.strokeStyle = "#9cc5d7"; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 10, 0, Math.PI * 2);
@@ -881,6 +906,11 @@ window.addEventListener("keydown", event => {
     return;
   }
   if (document.activeElement !== canvas) return;
+  if (event.code === "Digit1" || event.code === "Numpad1") {
+    event.preventDefault();
+    if (!event.repeat) activateInvisibility();
+    return;
+  }
   if (["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowLeft", "ArrowDown", "ArrowRight", "Space"].includes(event.code)) {
     event.preventDefault();
     if(!ended){keys.add(event.code);if(mode==="duel"&&event.code==="Space"&&!event.repeat)noteDuelFire();}
@@ -891,6 +921,7 @@ function clearInput() { keys.clear(); mouse.down = false; }
 window.addEventListener("blur", clearInput);
 canvas.addEventListener("blur", clearInput);
 document.addEventListener("visibilitychange", () => { if (document.hidden) { clearInput(); lastTime = undefined; } });
+document.getElementById("dont-click").addEventListener("click", () => navigateTo("warning"));
 document.getElementById("back-button").addEventListener("click", goBack);
 document.getElementById("tutorial-button").addEventListener("click", () => navigateTo("tutorial"));
 document.getElementById("tutorial-done").addEventListener("click", finishTutorial);

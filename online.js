@@ -68,6 +68,7 @@ function duelControls() {
   return currentScreen === "game" && !document.hidden && player && !ended ? {
     x: Number(keys.has("KeyD") || keys.has("ArrowRight")) - Number(keys.has("KeyA") || keys.has("ArrowLeft")),
     y: Number(keys.has("KeyS") || keys.has("ArrowDown")) - Number(keys.has("KeyW") || keys.has("ArrowUp")),
+    abilityPress: duelSession?.abilityPress || 0,
     angle: Math.atan2(mouse.y-player.y,mouse.x-player.x), fire: mouse.down || keys.has("Space")
   } : { x: 0, y: 0, angle: 0, fire: false };
 }
@@ -134,6 +135,7 @@ function applyDuelState(state) {
   if (!mine || !theirs) return;
   const freshRound=!session.previous || (session.previous.round||1)!==(state.round||1);
   if(freshRound){
+    session.abilityPress = 0;
     player=duelTankView(mine,state.self);enemies=[duelTankView(theirs,1-state.self)];
     bullets=[];session.retiredBullets=new Set();session.retiredShots=new Set();session.pendingImpacts=new Map();session.seenImpacts=new Set();session.impactAck=0;session.collectionAck=0;session.seenCollections=new Set();session.pickupNotice=null;session.predictedShots=mine.shots||0;session.shotCooldown=mine.cooldown||0;session.visualFireQueued=false;
   } else {
@@ -312,7 +314,7 @@ function updateDuel(dt) {
     touchingPickup ||= pickup.pendingCollection;
   }
   const sent=session.lastSentInput;
-  const changed=!sent||session.firePress!==session.lastSentFirePress||input.x!==sent.x||input.y!==sent.y||input.fire!==sent.fire||Math.abs(input.angle-sent.angle)>0.02;
+  const changed=!sent||session.firePress!==session.lastSentFirePress||input.abilityPress!==sent.abilityPress||input.x!==sent.x||input.y!==sent.y||input.fire!==sent.fire||Math.abs(input.angle-sent.angle)>0.02;
   const pickupWake=touchingPickup && now-(session.lastPickupWake??-1000)>=250;
   if(!session.inputInFlight && now-(session.lastInputSend||0)>=35 && (changed||pickupWake)){
     if(pickupWake)session.lastPickupWake=now;

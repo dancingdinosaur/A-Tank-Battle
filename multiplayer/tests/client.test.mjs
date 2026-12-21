@@ -91,3 +91,14 @@ host.run('goBack();');await settle();assert.equal(host.run('duelSession'),null);
 await guest.run('pollDuel(duelSession)');assert.equal(guest.run('ended'),true);assert.equal(guest.run('duelSession.state.reason'),'left');assert.equal(guest.elements['play-again'].disabled,true);
 guest.run('goBack();showHome();setMode("practice");selectMap("open");startGame();update(.02);draw();');assert.equal(guest.run('targets.length'),5);assert.equal(guest.elements['score-label'].textContent,'SCORE');assert.equal(guest.elements['play-again'].disabled,false);
 await settle();Date.now=originalNow;db.close();console.log('PASS: two independent browser clients, offline isolation, host map/tank setup, code display, guest tank selection, countdown, full-room rejection, synchronized movement, snapshot ordering, leave/disconnect UI, offline return.');
+
+const abilityClient=browser();abilityClient.run('finishTutorial();');
+abilityClient.elements['dont-click'].listeners.click[0]();
+assert.equal(abilityClient.run('currentScreen'),'warning');assert.equal(abilityClient.elements['warning-screen'].hidden,false);
+abilityClient.run('goBack();');assert.equal(abilityClient.run('currentScreen'),'home');
+abilityClient.run('setMode("battle");selectMap("open");startGame();activateInvisibility();');
+assert.equal(abilityClient.run('player.invisible'),3);assert.equal(abilityClient.run('player.abilityCooldown'),90);
+assert.equal(abilityClient.run('chooseEnemyTarget(enemies[0]) === enemies[0]'),true,'CPU cannot track cloaked player');
+abilityClient.run('update(0.25);activateInvisibility();draw();');assert.equal(abilityClient.run('player.invisible'),2.75,'Early press does not refresh cloak');
+abilityClient.run('restart();');assert.equal(abilityClient.run('player.abilityCooldown'),0,'Fresh game starts ready');
+console.log('PASS: warning button navigation/back, offline cloak, CPU targeting, cooldown, restart, and rendering.');
